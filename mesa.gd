@@ -7,14 +7,11 @@ extends Node2D
 # Containers e elementos de interface
 var container_rodada: Node2D
 var BotaoTruco: TextureButton
-var BotaoCorrer: TextureButton
 var BotaoPoder: TextureButton
 var botaoproxrodada: TextureButton
-var tooltip_correr: PanelContainer
-var tooltip_correr_label: Label
-var mouse_sobre_correr: bool = false
 var painel_truco_bot: PanelContainer
 var botao_aceitar_truco: Button
+var botao_recusar_truco: Button
 var painel_mao_de_onze: PanelContainer
 var botao_jogar_onze: Button
 var botao_correr_onze: Button
@@ -127,7 +124,6 @@ func criar_fundo() -> void:
 
 func criar_botao() -> void:
 	BotaoTruco = TextureButton.new()
-	BotaoCorrer = TextureButton.new()
 	BotaoPoder = TextureButton.new()
 
 	BotaoTruco.ignore_texture_size = true
@@ -136,36 +132,11 @@ func criar_botao() -> void:
 	BotaoTruco.size = Vector2(290, 290)
 	BotaoTruco.scale = Vector2.ONE
 
-	var tex_placeholder: Texture2D = load("res://sprites/PlaceHolders/Butao.png")
-	BotaoCorrer.texture_normal = tex_placeholder
-	BotaoCorrer.texture_hover = tex_placeholder
-	BotaoCorrer.texture_pressed = tex_placeholder
-	BotaoCorrer.texture_disabled = tex_placeholder
-	BotaoCorrer.ignore_texture_size = true
-	BotaoCorrer.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	BotaoCorrer.custom_minimum_size = Vector2(120, 120)
-	BotaoCorrer.size = Vector2(120, 120)
-	BotaoCorrer.scale = Vector2.ONE
-
-	var label_correr := Label.new()
-	label_correr.text = "CORRER"
-	label_correr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label_correr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label_correr.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label_correr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label_correr.add_theme_font_size_override("font_size", 20)
-	label_correr.add_theme_color_override("font_color", Color.WHITE)
-	label_correr.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-	label_correr.add_theme_constant_override("outline_size", 4)
-	BotaoCorrer.add_child(label_correr)
-
 	Globais.sprite_poder(BotaoPoder)
 
-	add_child(BotaoCorrer)
 	add_child(BotaoTruco)
 	add_child(BotaoPoder)
 
-	criar_tooltip_correr()
 	criar_painel_truco_bot()
 	criar_painel_mao_de_onze()
 
@@ -173,40 +144,9 @@ func criar_botao() -> void:
 	get_viewport().size_changed.connect(posicionar_botoes)
 
 	BotaoTruco.pressed.connect(trucar)
-	BotaoCorrer.pressed.connect(correr)
-	BotaoCorrer.mouse_entered.connect(_on_correr_mouse_entered)
-	BotaoCorrer.mouse_exited.connect(_on_correr_mouse_exited)
 	BotaoPoder.pressed.connect(usar_poder)
 
 	atualizar_controles()
-
-
-func criar_tooltip_correr() -> void:
-	tooltip_correr = PanelContainer.new()
-	tooltip_correr.visible = false
-	tooltip_correr.z_index = 20
-	tooltip_correr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = Color(0.08, 0.08, 0.1, 0.94)
-	estilo.border_color = Color(0.95, 0.78, 0.3, 0.95)
-	estilo.set_border_width_all(2)
-	estilo.set_corner_radius_all(8)
-	estilo.content_margin_left = 14.0
-	estilo.content_margin_right = 14.0
-	estilo.content_margin_top = 8.0
-	estilo.content_margin_bottom = 8.0
-	tooltip_correr.add_theme_stylebox_override("panel", estilo)
-
-	tooltip_correr_label = Label.new()
-	tooltip_correr_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tooltip_correr_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tooltip_correr_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tooltip_correr_label.add_theme_font_size_override("font_size", 20)
-	tooltip_correr_label.add_theme_color_override("font_color", Color.WHITE)
-	tooltip_correr.add_child(tooltip_correr_label)
-
-	add_child(tooltip_correr)
 
 
 func criar_painel_truco_bot() -> void:
@@ -225,6 +165,10 @@ func criar_painel_truco_bot() -> void:
 	estilo_painel.content_margin_bottom = 12.0
 	painel_truco_bot.add_theme_stylebox_override("panel", estilo_painel)
 
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 16)
+	painel_truco_bot.add_child(hbox)
+
 	botao_aceitar_truco = Button.new()
 	botao_aceitar_truco.custom_minimum_size = Vector2(240, 56)
 	botao_aceitar_truco.add_theme_font_size_override("font_size", 24)
@@ -233,7 +177,17 @@ func criar_painel_truco_bot() -> void:
 	botao_aceitar_truco.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.22, 0.64, 0.31), Color(0.42, 0.95, 0.52)))
 	botao_aceitar_truco.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.12, 0.40, 0.18), Color(0.32, 0.85, 0.42)))
 	botao_aceitar_truco.pressed.connect(aceitar_truco_bot)
-	painel_truco_bot.add_child(botao_aceitar_truco)
+	hbox.add_child(botao_aceitar_truco)
+
+	botao_recusar_truco = Button.new()
+	botao_recusar_truco.custom_minimum_size = Vector2(240, 56)
+	botao_recusar_truco.add_theme_font_size_override("font_size", 24)
+	botao_recusar_truco.add_theme_color_override("font_color", Color.WHITE)
+	botao_recusar_truco.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.16, 0.16), Color(0.95, 0.35, 0.35)))
+	botao_recusar_truco.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
+	botao_recusar_truco.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
+	botao_recusar_truco.pressed.connect(correr)
+	hbox.add_child(botao_recusar_truco)
 
 	add_child(painel_truco_bot)
 
@@ -297,17 +251,15 @@ func _criar_estilo_botao(cor_fundo: Color, cor_borda: Color) -> StyleBoxFlat:
 
 
 func posicionar_botoes() -> void:
-	if not is_instance_valid(BotaoTruco) or not is_instance_valid(BotaoPoder) or not is_instance_valid(BotaoCorrer):
+	if not is_instance_valid(BotaoTruco) or not is_instance_valid(BotaoPoder):
 		return
 
 	var tamanho_viewport: Vector2 = get_viewport_rect().size
 	var altura_viewport: float = tamanho_viewport.y
 	var centro_y: float = clampf(altura_viewport - 96.0, 1045.0, 1125.0)
-	BotaoCorrer.position = Vector2(564.0, centro_y - 60.0)
 	BotaoTruco.position = Vector2(704.0, centro_y - 148.0)
 	BotaoPoder.position = Vector2(933.0, centro_y - 127.0)
 
-	atualizar_tooltip_correr()
 	if is_instance_valid(painel_truco_bot):
 		painel_truco_bot.reset_size()
 		var largura_painel: float = painel_truco_bot.get_combined_minimum_size().x
@@ -316,34 +268,6 @@ func posicionar_botoes() -> void:
 		painel_mao_de_onze.reset_size()
 		var largura_painel_onze: float = painel_mao_de_onze.get_combined_minimum_size().x
 		painel_mao_de_onze.position = Vector2((tamanho_viewport.x - largura_painel_onze) * 0.5, 330.0)
-
-
-func _on_correr_mouse_entered() -> void:
-	mouse_sobre_correr = true
-	atualizar_tooltip_correr()
-
-
-func _on_correr_mouse_exited() -> void:
-	mouse_sobre_correr = false
-	atualizar_tooltip_correr()
-
-
-func atualizar_tooltip_correr() -> void:
-	if not is_instance_valid(tooltip_correr) or not is_instance_valid(tooltip_correr_label) or not is_instance_valid(BotaoCorrer):
-		return
-
-	tooltip_correr_label.text = "Correr e entregar %d %s?" % [ponto, "ponto" if ponto == 1 else "pontos"]
-	tooltip_correr.reset_size()
-	var tamanho: Vector2 = tooltip_correr.get_combined_minimum_size()
-	tooltip_correr.size = tamanho
-
-	var viewport_w: float = get_viewport_rect().size.x
-	var pos_x: float = BotaoCorrer.position.x + (BotaoCorrer.size.x - tamanho.x) * 0.5
-	pos_x = clampf(pos_x, 12.0, maxf(12.0, viewport_w - tamanho.x - 12.0))
-	var pos_y: float = BotaoCorrer.position.y - tamanho.y - 10.0
-	tooltip_correr.position = Vector2(pos_x, pos_y)
-
-	tooltip_correr.visible = mouse_sobre_correr and not BotaoCorrer.disabled
 
 
 func obter_nome_nivel_truco(nivel: int) -> String:
@@ -378,22 +302,9 @@ func pode_jogador_correr() -> bool:
 
 func atualizar_controles() -> void:
 	atualizar_botao_truco()
-	atualizar_botao_correr()
 	atualizar_visual_botao_poder()
 	atualizar_painel_truco_bot()
 	atualizar_painel_mao_de_onze()
-
-
-func atualizar_botao_correr() -> void:
-	if not is_instance_valid(BotaoCorrer):
-		return
-
-	BotaoCorrer.disabled = not pode_jogador_correr()
-	if BotaoCorrer.disabled:
-		BotaoCorrer.modulate = Color(0.45, 0.45, 0.45, 0.6)
-	else:
-		BotaoCorrer.modulate = Color(1.0, 0.45, 0.45, 1.0)
-	atualizar_tooltip_correr()
 
 
 func atualizar_painel_truco_bot() -> void:
@@ -406,6 +317,7 @@ func atualizar_painel_truco_bot() -> void:
 
 	var valor_proposto: int = 3 * nivel_truco_proposto
 	botao_aceitar_truco.text = "ACEITAR (%d pts)" % valor_proposto
+	botao_recusar_truco.text = "RECUSAR (%d %s)" % [ponto, "pt" if ponto == 1 else "pts"]
 
 	painel_truco_bot.reset_size()
 	var tamanho: Vector2 = painel_truco_bot.get_combined_minimum_size()
