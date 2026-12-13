@@ -47,7 +47,7 @@ offset_bottom = 50.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_font_sizes/font_size = 72
-text = "Truco Ladrao!"
+text = "Truco Ladrão!"
 horizontal_alignment = 1
 vertical_alignment = 1
 

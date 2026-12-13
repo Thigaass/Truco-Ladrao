@@ -8,6 +8,28 @@ var maoO: Array[Carta] = []
 # Estado da partida
 var jogador_comeca_proxima_partida: bool = true
 
+# Configurações de áudio e vídeo
+var volume_musica: float = 0.5
+var musica_mutada: bool = false
+
+
+func aplicar_volume_musica(player: AudioStreamPlayer) -> void:
+	if player == null:
+		return
+	if musica_mutada or volume_musica <= 0.001:
+		player.volume_db = -80.0
+	else:
+		player.volume_db = -24.0 + linear_to_db(clampf(volume_musica, 0.001, 1.0))
+
+
+func esta_em_tela_cheia() -> bool:
+	var modo := DisplayServer.window_get_mode()
+	return modo == DisplayServer.WINDOW_MODE_FULLSCREEN or modo == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+
+func alternar_tela_cheia(ativar: bool) -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if ativar else DisplayServer.WINDOW_MODE_WINDOWED)
+
 # Estado dos poderes
 var poder_esc: int = 0
 var poder_us: bool = false
