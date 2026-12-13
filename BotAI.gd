@@ -453,6 +453,28 @@ func decidir_resposta_truco(cartas_bot: Array[Carta], estado: Dictionary, proxim
 	return "correr"
 
 
+func decidir_mao_de_onze(cartas_bot: Array[Carta], estado: Dictionary) -> bool:
+	var forca: float = avaliar_forca_mao(cartas_bot, estado)
+	var pponto: int = estado.get("pponto", 0)
+	var limiar: float = 0.48
+
+	match estilo_mao:
+		EstiloMao.AGRESSIVO:
+			limiar -= 0.06
+		EstiloMao.CAUTELOSO:
+			limiar += 0.07
+		EstiloMao.MALANDRO:
+			limiar -= 0.02
+
+	if pponto >= 9:
+		limiar += 0.05
+	elif pponto <= 6:
+		limiar -= 0.04
+
+	var forca_efetiva: float = forca + randf_range(-0.04, 0.04)
+	return forca_efetiva >= limiar
+
+
 func _ordenar_indices_por_valor(cartas_bot: Array[Carta]) -> Array[int]:
 	var indices: Array[int] = []
 	for i in range(cartas_bot.size()):
