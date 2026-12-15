@@ -157,6 +157,27 @@ func criar_overlay_como_jogar() -> void:
 	)
 	vbox.add_child(corpo)
 
+	var box_manilhas := VBoxContainer.new()
+	box_manilhas.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box_manilhas.add_theme_constant_override("separation", 6)
+	vbox.add_child(box_manilhas)
+
+	var lbl_manilhas := Label.new()
+	lbl_manilhas.text = "Ordem das Manilhas (mais forte → mais fraca):"
+	lbl_manilhas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_manilhas.add_theme_font_size_override("font_size", 19)
+	lbl_manilhas.add_theme_color_override("font_color", Color(0.95, 0.78, 0.3, 1.0))
+	box_manilhas.add_child(lbl_manilhas)
+
+	var img_manilhas := TextureRect.new()
+	img_manilhas.texture = load("res://sprites/GUI/manilhas.png")
+	img_manilhas.custom_minimum_size = Vector2(250, 158)
+	img_manilhas.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	img_manilhas.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img_manilhas.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	img_manilhas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	box_manilhas.add_child(img_manilhas)
+
 	var btn_fechar := Button.new()
 	btn_fechar.text = "FECHAR"
 	btn_fechar.custom_minimum_size = Vector2(220, 48)

@@ -103,6 +103,7 @@ func _ready() -> void:
 	criar_botao()
 	criar_placar()
 	criar_valor_mao()
+	criar_guia_manilhas()
 	criar_status_label()
 	criar_menu_pausa()
 	criar_tela_fim_partida()
@@ -144,8 +145,51 @@ func criar_fundo() -> void:
 	fundo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fundo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fundo.stretch_mode = TextureRect.STRETCH_SCALE
+	fundo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	camada.add_child(fundo)
+
+
+func criar_guia_manilhas() -> void:
+	var camada := CanvasLayer.new()
+	camada.layer = 5
+	add_child(camada)
+
+	var raiz := Control.new()
+	raiz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camada.add_child(raiz)
+
+	var vbox := VBoxContainer.new()
+	vbox.anchor_left = 0.0
+	vbox.anchor_top = 1.0
+	vbox.anchor_right = 0.0
+	vbox.anchor_bottom = 1.0
+	vbox.offset_left = 24.0
+	vbox.offset_bottom = -24.0
+	vbox.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	vbox.add_theme_constant_override("separation", 6)
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.add_child(vbox)
+
+	var titulo := Label.new()
+	titulo.text = "ORDEM DAS MANILHAS"
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	titulo.add_theme_font_size_override("font_size", 18)
+	titulo.add_theme_color_override("font_color", Color(0.95, 0.78, 0.3, 1.0))
+	titulo.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	titulo.add_theme_constant_override("outline_size", 5)
+	vbox.add_child(titulo)
+
+	var placa := TextureRect.new()
+	placa.texture = load("res://sprites/GUI/manilhas.png")
+	placa.custom_minimum_size = Vector2(375, 237)
+	placa.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	placa.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	placa.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	placa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(placa)
 
 
 func criar_botao() -> void:
