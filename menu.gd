@@ -219,6 +219,7 @@ func criar_overlay_config() -> void:
 	check_mudo.toggled.connect(func(ativado: bool):
 		Globais.musica_mutada = ativado
 	)
+	Globais.estilizar_switch(check_mudo)
 	vbox.add_child(check_mudo)
 
 	check_tela_cheia = CheckButton.new()
@@ -228,6 +229,7 @@ func criar_overlay_config() -> void:
 	check_tela_cheia.toggled.connect(func(ativado: bool):
 		Globais.alternar_tela_cheia(ativado)
 	)
+	Globais.estilizar_switch(check_tela_cheia)
 	vbox.add_child(check_tela_cheia)
 
 	var btn_fechar := Button.new()

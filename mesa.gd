@@ -601,6 +601,7 @@ func criar_menu_pausa() -> void:
 		Globais.musica_mutada = ativado
 		Globais.aplicar_volume_musica(musica)
 	)
+	Globais.estilizar_switch(check_mudo_pausa)
 	vbox.add_child(check_mudo_pausa)
 
 	check_tela_cheia_pausa = CheckButton.new()
@@ -610,6 +611,7 @@ func criar_menu_pausa() -> void:
 	check_tela_cheia_pausa.toggled.connect(func(ativado: bool):
 		Globais.alternar_tela_cheia(ativado)
 	)
+	Globais.estilizar_switch(check_tela_cheia_pausa)
 	vbox.add_child(check_tela_cheia_pausa)
 
 	var btn_continuar := Button.new()
