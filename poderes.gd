@@ -69,6 +69,7 @@ func criar_cabecalho() -> void:
 
 
 func voltar_menu() -> void:
+	Globais.tocar_sfx("menu_back")
 	get_tree().change_scene_to_file("res://menu.tscn")
 
 
@@ -83,5 +84,6 @@ func esconder_descricao() -> void:
 
 
 func esc_poder(numero: int) -> void:
+	Globais.tocar_sfx("jogo_iniciar")
 	Globais.poder_esc = numero
 	get_tree().change_scene_to_file("res://Main.tscn")

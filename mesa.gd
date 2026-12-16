@@ -25,6 +25,9 @@ var camada_pausa: CanvasLayer
 var slider_volume_pausa: HSlider
 var label_volume_pausa: Label
 var check_mudo_pausa: CheckButton
+var slider_volume_sfx_pausa: HSlider
+var label_volume_sfx_pausa: Label
+var check_mudo_sfx_pausa: CheckButton
 var check_tela_cheia_pausa: CheckButton
 var camada_fim_partida: CanvasLayer
 var label_titulo_fim: Label
@@ -64,6 +67,8 @@ var rodfim: bool = false
 var animando_poder: bool = false
 var animando_distribuicao: bool = false
 var animando_jogada: bool = false
+var animando_truco: bool = false
+var _efeito_truco_id: int = 0
 var menu_pausa_aberto: bool = false
 var fim_de_partida: bool = false
 var tween_tremor: Tween = null
@@ -115,7 +120,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if not fim_de_partida:
 			get_viewport().set_input_as_handled()
-			alternar_pausa()
+			alternar_pausa(true)
 
 
 func _exit_tree() -> void:
@@ -340,7 +345,7 @@ func obter_nome_nivel_truco(nivel: int) -> String:
 
 
 func pode_jogador_trucar() -> bool:
-	if rodfim or fim_de_partida or menu_pausa_aberto or animando_poder or animando_distribuicao or animando_jogada or bot_pensando or aguard_bot or Globais.poder_ativo():
+	if rodfim or fim_de_partida or menu_pausa_aberto or animando_poder or animando_distribuicao or animando_jogada or animando_truco or bot_pensando or aguard_bot or Globais.poder_ativo():
 		return false
 	if decidindo_mao_de_onze or mao_de_ferro or pponto >= 11 or bponto >= 11:
 		return false
@@ -549,7 +554,7 @@ func criar_menu_pausa() -> void:
 	botao_pausa.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.12, 0.12, 0.16, 0.92), Color(0.95, 0.78, 0.3, 0.95)))
 	botao_pausa.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.20, 0.20, 0.26, 0.95), Color(1.0, 0.85, 0.4, 1.0)))
 	botao_pausa.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.08, 0.08, 0.12, 0.95), Color(0.95, 0.78, 0.3, 0.95)))
-	botao_pausa.pressed.connect(alternar_pausa)
+	botao_pausa.pressed.connect(alternar_pausa.bind(false))
 	add_child(botao_pausa)
 
 	camada_pausa = CanvasLayer.new()
@@ -627,17 +632,61 @@ func criar_menu_pausa() -> void:
 	check_mudo_pausa.add_theme_font_size_override("font_size", 20)
 	check_mudo_pausa.button_pressed = Globais.musica_mutada
 	check_mudo_pausa.toggled.connect(func(ativado: bool):
+		Globais.tocar_sfx("menu_select")
 		Globais.musica_mutada = ativado
 		Globais.aplicar_volume_musica(musica)
 	)
 	Globais.estilizar_switch(check_mudo_pausa)
 	vbox.add_child(check_mudo_pausa)
 
+	var linha_vol_sfx := HBoxContainer.new()
+	linha_vol_sfx.add_theme_constant_override("separation", 12)
+	vbox.add_child(linha_vol_sfx)
+
+	var lbl_vol_sfx := Label.new()
+	lbl_vol_sfx.text = "Volume Efeitos:"
+	lbl_vol_sfx.add_theme_font_size_override("font_size", 20)
+	lbl_vol_sfx.add_theme_color_override("font_color", Color.WHITE)
+	linha_vol_sfx.add_child(lbl_vol_sfx)
+
+	slider_volume_sfx_pausa = HSlider.new()
+	slider_volume_sfx_pausa.min_value = 0.0
+	slider_volume_sfx_pausa.max_value = 1.0
+	slider_volume_sfx_pausa.step = 0.05
+	slider_volume_sfx_pausa.custom_minimum_size = Vector2(210, 28)
+	slider_volume_sfx_pausa.value = Globais.volume_sfx
+	slider_volume_sfx_pausa.value_changed.connect(func(v: float):
+		Globais.volume_sfx = v
+		_atualizar_label_volume_sfx_pausa()
+	)
+	linha_vol_sfx.add_child(slider_volume_sfx_pausa)
+
+	label_volume_sfx_pausa = Label.new()
+	label_volume_sfx_pausa.custom_minimum_size = Vector2(56, 0)
+	label_volume_sfx_pausa.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label_volume_sfx_pausa.add_theme_font_size_override("font_size", 20)
+	label_volume_sfx_pausa.add_theme_color_override("font_color", Color.WHITE)
+	linha_vol_sfx.add_child(label_volume_sfx_pausa)
+	_atualizar_label_volume_sfx_pausa()
+
+	check_mudo_sfx_pausa = CheckButton.new()
+	check_mudo_sfx_pausa.text = "Silenciar efeitos"
+	check_mudo_sfx_pausa.add_theme_font_size_override("font_size", 20)
+	check_mudo_sfx_pausa.button_pressed = Globais.sfx_mutado
+	check_mudo_sfx_pausa.toggled.connect(func(ativado: bool):
+		Globais.sfx_mutado = ativado
+		if not ativado:
+			Globais.tocar_sfx("menu_select")
+	)
+	Globais.estilizar_switch(check_mudo_sfx_pausa)
+	vbox.add_child(check_mudo_sfx_pausa)
+
 	check_tela_cheia_pausa = CheckButton.new()
 	check_tela_cheia_pausa.text = "Tela cheia"
 	check_tela_cheia_pausa.add_theme_font_size_override("font_size", 20)
 	check_tela_cheia_pausa.button_pressed = Globais.esta_em_tela_cheia()
 	check_tela_cheia_pausa.toggled.connect(func(ativado: bool):
+		Globais.tocar_sfx("menu_select")
 		Globais.alternar_tela_cheia(ativado)
 	)
 	Globais.estilizar_switch(check_tela_cheia_pausa)
@@ -651,7 +700,7 @@ func criar_menu_pausa() -> void:
 	btn_continuar.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.16, 0.52, 0.24), Color(0.32, 0.85, 0.42)))
 	btn_continuar.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.22, 0.64, 0.31), Color(0.42, 0.95, 0.52)))
 	btn_continuar.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.12, 0.40, 0.18), Color(0.32, 0.85, 0.42)))
-	btn_continuar.pressed.connect(alternar_pausa)
+	btn_continuar.pressed.connect(alternar_pausa.bind(false))
 	vbox.add_child(btn_continuar)
 
 	var btn_reiniciar := Button.new()
@@ -662,7 +711,10 @@ func criar_menu_pausa() -> void:
 	btn_reiniciar.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.22, 0.32, 0.52), Color(0.45, 0.65, 0.95)))
 	btn_reiniciar.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.28, 0.40, 0.65), Color(0.55, 0.75, 1.0)))
 	btn_reiniciar.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.16, 0.24, 0.40), Color(0.45, 0.65, 0.95)))
-	btn_reiniciar.pressed.connect(func(): get_tree().reload_current_scene())
+	btn_reiniciar.pressed.connect(func():
+		Globais.tocar_sfx("jogo_iniciar")
+		get_tree().reload_current_scene()
+	)
 	vbox.add_child(btn_reiniciar)
 
 	var btn_trocar_poder := Button.new()
@@ -674,6 +726,7 @@ func criar_menu_pausa() -> void:
 	btn_trocar_poder.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.68, 0.48, 0.16), Color(1.0, 0.82, 0.35)))
 	btn_trocar_poder.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.42, 0.28, 0.08), Color(0.95, 0.72, 0.25)))
 	btn_trocar_poder.pressed.connect(func():
+		Globais.tocar_sfx("menu_select")
 		Globais.resetar_poderes()
 		get_tree().change_scene_to_file("res://poderes.tscn")
 	)
@@ -688,6 +741,7 @@ func criar_menu_pausa() -> void:
 	btn_menu.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
 	btn_menu.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
 	btn_menu.pressed.connect(func():
+		Globais.tocar_sfx("menu_back")
 		Globais.resetar_poderes()
 		get_tree().change_scene_to_file("res://menu.tscn")
 	)
@@ -699,21 +753,33 @@ func _atualizar_label_volume_pausa() -> void:
 		label_volume_pausa.text = "%d%%" % int(round(Globais.volume_musica * 100.0))
 
 
-func alternar_pausa() -> void:
+func _atualizar_label_volume_sfx_pausa() -> void:
+	if is_instance_valid(label_volume_sfx_pausa):
+		label_volume_sfx_pausa.text = "%d%%" % int(round(Globais.volume_sfx * 100.0))
+
+
+func alternar_pausa(fechando_com_back: bool = false) -> void:
 	if fim_de_partida or not is_instance_valid(camada_pausa):
 		return
 
 	menu_pausa_aberto = not menu_pausa_aberto
 	if menu_pausa_aberto:
+		Globais.tocar_sfx("menu_select")
 		if is_instance_valid(slider_volume_pausa):
 			slider_volume_pausa.value = Globais.volume_musica
 		_atualizar_label_volume_pausa()
 		if is_instance_valid(check_mudo_pausa):
-			check_mudo_pausa.button_pressed = Globais.musica_mutada
+			check_mudo_pausa.set_pressed_no_signal(Globais.musica_mutada)
+		if is_instance_valid(slider_volume_sfx_pausa):
+			slider_volume_sfx_pausa.value = Globais.volume_sfx
+		_atualizar_label_volume_sfx_pausa()
+		if is_instance_valid(check_mudo_sfx_pausa):
+			check_mudo_sfx_pausa.set_pressed_no_signal(Globais.sfx_mutado)
 		if is_instance_valid(check_tela_cheia_pausa):
-			check_tela_cheia_pausa.button_pressed = Globais.esta_em_tela_cheia()
+			check_tela_cheia_pausa.set_pressed_no_signal(Globais.esta_em_tela_cheia())
 		camada_pausa.visible = true
 	else:
+		Globais.tocar_sfx("menu_back" if fechando_com_back else "menu_select")
 		camada_pausa.visible = false
 	atualizar_controles()
 
@@ -770,7 +836,10 @@ func criar_tela_fim_partida() -> void:
 	btn_jogar_novamente.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.16, 0.52, 0.24), Color(0.32, 0.85, 0.42)))
 	btn_jogar_novamente.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.22, 0.64, 0.31), Color(0.42, 0.95, 0.52)))
 	btn_jogar_novamente.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.12, 0.40, 0.18), Color(0.32, 0.85, 0.42)))
-	btn_jogar_novamente.pressed.connect(func(): get_tree().reload_current_scene())
+	btn_jogar_novamente.pressed.connect(func():
+		Globais.tocar_sfx("jogo_iniciar")
+		get_tree().reload_current_scene()
+	)
 	vbox.add_child(btn_jogar_novamente)
 
 	var btn_trocar_poder := Button.new()
@@ -782,6 +851,7 @@ func criar_tela_fim_partida() -> void:
 	btn_trocar_poder.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.68, 0.48, 0.16), Color(1.0, 0.82, 0.35)))
 	btn_trocar_poder.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.42, 0.28, 0.08), Color(0.95, 0.72, 0.25)))
 	btn_trocar_poder.pressed.connect(func():
+		Globais.tocar_sfx("menu_select")
 		Globais.resetar_poderes()
 		get_tree().change_scene_to_file("res://poderes.tscn")
 	)
@@ -796,6 +866,7 @@ func criar_tela_fim_partida() -> void:
 	btn_menu.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
 	btn_menu.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
 	btn_menu.pressed.connect(func():
+		Globais.tocar_sfx("menu_back")
 		Globais.resetar_poderes()
 		get_tree().change_scene_to_file("res://menu.tscn")
 	)
@@ -810,6 +881,7 @@ func mostrar_tela_fim_partida(jogador_venceu: bool) -> void:
 		label_titulo_fim.text = "VOCÊ VENCEU!"
 		label_titulo_fim.add_theme_color_override("font_color", Color(0.42, 0.95, 0.52, 1.0))
 	else:
+		Globais.tocar_sfx("derrota")
 		label_titulo_fim.text = "O BOT VENCEU!"
 		label_titulo_fim.add_theme_color_override("font_color", Color(0.95, 0.38, 0.38, 1.0))
 
@@ -831,6 +903,8 @@ func turno() -> void:
 	vaza_atual = 0
 	cartas_na_vaza = 0
 	bot_pensando = false
+	_efeito_truco_id += 1
+	animando_truco = false
 	truco_pendente_jogador = false
 	nivel_truco_proposto = 0
 	bot_retomara_jogada_apos_truco = false
@@ -913,6 +987,7 @@ func turno() -> void:
 	animando_distribuicao = false
 
 	if mao_de_ferro:
+		Globais.tocar_sfx("trovao")
 		ponto = 1
 		atualizar_controles()
 		if vez_do_jogador:
@@ -998,6 +1073,7 @@ func animar_distribuicao_baralho(areas_jogador: Array[Area2D], areas_bot_mao: Ar
 		tween_carta.tween_callback(func():
 			if is_instance_valid(area):
 				area.visible = true
+				Globais.tocar_sfx("carta_entregar", 0.04)
 		)
 		tween_carta.tween_property(area, "position", pos_destino, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tween_carta.parallel().tween_property(area, "rotation", 0.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -1175,6 +1251,8 @@ func cabo() -> void:
 	rodfim = true
 	animando_distribuicao = false
 	animando_jogada = false
+	_efeito_truco_id += 1
+	animando_truco = false
 	_resetar_tremor()
 	truco_pendente_jogador = false
 	nivel_truco_proposto = 0
@@ -1208,6 +1286,7 @@ func proxrodada() -> void:
 	if not is_instance_valid(botaoproxrodada):
 		return
 
+	Globais.tocar_sfx("menu_select")
 	rodada_id += 1
 	botaoproxrodada.disabled = true
 	botaoproxrodada.queue_free()
@@ -1217,6 +1296,8 @@ func proxrodada() -> void:
 	animando_poder = false
 	animando_distribuicao = false
 	animando_jogada = false
+	_efeito_truco_id += 1
+	animando_truco = false
 	_resetar_tremor()
 	bot_pensando = false
 	aguard_bot = false
@@ -1294,6 +1375,7 @@ func carta_clicada(
 		atualizar_controles()
 
 		if carta.valor > 14:
+			Globais.tocar_sfx("poder_aumentar")
 			var tween := animar_poder_carta(area, sprite_carta, tex_antigo, null)
 			tween.finished.connect(func():
 				animando_poder = false
@@ -1303,6 +1385,7 @@ func carta_clicada(
 				adicionar_indicador_poder(area, "res://sprites/GUI/BotaoPoder/Poder_1.png")
 			)
 		else:
+			Globais.tocar_sfx("poder_aumentar")
 			var caminho_novo: String = obter_caminho_sprite_por_valor(carta.valor, carta.naipe)
 			var tex_novo: Texture2D = load(caminho_novo) if caminho_novo != "" else null
 			var tween := animar_poder_carta(area, sprite_carta, tex_antigo, tex_novo)
@@ -1389,6 +1472,8 @@ func _on_carta_jogador_hover(area: Area2D, entrou: bool) -> void:
 func animar_carta_para_mesa(area: Area2D, destino: Vector2, _id_atual: int) -> void:
 	if not is_instance_valid(area):
 		return
+
+	Globais.tocar_sfx("carta_jogar", 0.04)
 
 	var tween_anterior = area.get_meta("tween_hover", null)
 	if tween_anterior is Tween and tween_anterior.is_valid():
@@ -1497,6 +1582,7 @@ func bot_carta_clicada(
 		if indice_revelar == -1:
 			return
 		sprites_bot[indice_revelar].texture = load("res://sprites/cartas/" + carta_bot.num + "_" + carta_bot.naipe + ".png")
+		Globais.tocar_sfx("poder_ver_carta")
 		Globais.arg_revelar = false
 		Globais.poder_us = true
 		bot_ai.registrar_poder_jogador(Globais.poder_esc)
@@ -1522,6 +1608,7 @@ func bot_carta_clicada(
 		status_label.text = ""
 		atualizar_controles()
 
+		Globais.tocar_sfx("poder_diminuir")
 		var tween := animar_poder_carta(area_bot, sprite_bot, sprite_bot.texture, null)
 		tween.finished.connect(func():
 			animando_poder = false
@@ -1551,10 +1638,16 @@ func bot_carta_clicada(
 	if sprites_bot[indice_bot].texture != tex_verso:
 		sprites_bot[indice_bot].texture = load("res://sprites/cartas/" + carta_troca.num + "_" + carta_troca.naipe + ".png")
 
+	var recebeu_carta_melhor: bool = carta_bot.valor > carta_troca.valor
+
 	aguard_bot = false
 	carta_troca = null
 	area_troca = null
 	Globais.poder_us = true
+	if recebeu_carta_melhor:
+		Globais.tocar_sfx("poder_trocar_positivo")
+	else:
+		Globais.tocar_sfx("poder_trocar_negativo")
 	bot_ai.registrar_poder_jogador(Globais.poder_esc)
 	status_label.text = ""
 	atualizar_controles()
@@ -1581,14 +1674,18 @@ func aumentar_truco_para_bot() -> void:
 
 
 func processar_pedido_truco_jogador(proximo_nivel: int) -> void:
-	animar_tremor_truco(proximo_nivel)
+	var id_atual: int = rodada_id
 	bot_ai.registrar_truco_jogador()
 	bot_pensando = true
 	status_label.text = "Você pediu %s! Bot pensando..." % obter_nome_nivel_truco(proximo_nivel)
 	atualizar_controles()
 
-	var id_atual: int = rodada_id
-	await get_tree().create_timer(randf_range(0.55, 0.95)).timeout
+	await executar_efeito_truco(proximo_nivel, id_atual)
+	if not is_inside_tree() or rodfim or id_atual != rodada_id:
+		bot_pensando = false
+		return
+
+	await get_tree().create_timer(randf_range(0.25, 0.55)).timeout
 	if not is_inside_tree() or rodfim or id_atual != rodada_id:
 		bot_pensando = false
 		return
@@ -1619,21 +1716,67 @@ func processar_pedido_truco_jogador(proximo_nivel: int) -> void:
 			ponto = 3 * truco
 			truco_pendente_jogador = true
 			nivel_truco_proposto = proximo_nivel + 1
-			animar_tremor_truco(nivel_truco_proposto)
 			status_label.text = _texto_pedido_truco_bot(nivel_truco_proposto)
-			atualizar_controles()
+			executar_efeito_truco(nivel_truco_proposto, id_atual)
 
 
 func bot_pedir_truco(proximo_nivel: int) -> void:
 	truco_pendente_jogador = true
 	nivel_truco_proposto = proximo_nivel
 	bot_retomara_jogada_apos_truco = true
-	animar_tremor_truco(proximo_nivel)
 	status_label.text = _texto_pedido_truco_bot(proximo_nivel)
+	executar_efeito_truco(proximo_nivel, rodada_id)
+
+
+func tocar_sfx_truco(nivel: int) -> float:
+	var chave_voz: String
+	match nivel:
+		1:
+			chave_voz = "truco"
+		2:
+			chave_voz = "seis"
+		3:
+			chave_voz = "nove"
+		_:
+			chave_voz = "doze"
+
+	var player_voz: AudioStreamPlayer = Globais.tocar_sfx(chave_voz)
+	var player_trovao: AudioStreamPlayer = Globais.tocar_sfx("trovao", 0.0, -4.0)
+
+	var dur_voz: float = 0.0
+	if player_voz != null and player_voz.stream != null:
+		var inicio_voz: float = float(player_voz.get_meta("inicio_seg", 0.0))
+		dur_voz = maxf(player_voz.stream.get_length() - inicio_voz, 0.0) / maxf(player_voz.pitch_scale, 0.01)
+
+	var dur_trovao: float = 0.0
+	if player_trovao != null and player_trovao.stream != null:
+		var inicio_trovao: float = float(player_trovao.get_meta("inicio_seg", 0.0))
+		dur_trovao = maxf(player_trovao.stream.get_length() - inicio_trovao, 0.0) / maxf(player_trovao.pitch_scale, 0.01)
+
+	return maxf(dur_voz, dur_trovao)
+
+
+func executar_efeito_truco(nivel: int, id_rodada: int) -> void:
+	_efeito_truco_id += 1
+	var meu_efeito_id: int = _efeito_truco_id
+	animando_truco = true
+	atualizar_controles()
+
+	var dur_tremor: float = animar_tremor_truco(nivel)
+	var dur_sfx: float = tocar_sfx_truco(nivel)
+	var duracao_total: float = maxf(dur_tremor, dur_sfx)
+
+	if duracao_total > 0.0:
+		await get_tree().create_timer(duracao_total).timeout
+
+	if not is_inside_tree() or meu_efeito_id != _efeito_truco_id or id_rodada != rodada_id:
+		return
+
+	animando_truco = false
 	atualizar_controles()
 
 
-func animar_tremor_truco(nivel: int) -> void:
+func animar_tremor_truco(nivel: int) -> float:
 	_resetar_tremor()
 
 	var amplitude: float
@@ -1660,6 +1803,7 @@ func animar_tremor_truco(nivel: int) -> void:
 		var deslocamento := Vector2(cos(angulo), sin(angulo)) * (amplitude * fator)
 		tween_tremor.tween_property(self, "position", deslocamento, duracao_passo).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween_tremor.tween_property(self, "position", Vector2.ZERO, duracao_passo).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	return float(passos + 1) * duracao_passo
 
 
 func _texto_pedido_truco_bot(nivel: int) -> String:
@@ -1676,6 +1820,7 @@ func aceitar_truco_bot() -> void:
 	if not truco_pendente_jogador or rodfim or fim_de_partida or menu_pausa_aberto or bot_pensando or animando_poder or animando_distribuicao or animando_jogada:
 		return
 
+	Globais.tocar_sfx("menu_select")
 	truco = nivel_truco_proposto
 	ponto = 3 * truco
 	ultimo_a_trucar = 2
@@ -1693,6 +1838,7 @@ func aceitar_mao_de_onze() -> void:
 	if not decidindo_mao_de_onze or rodfim or fim_de_partida or menu_pausa_aberto or bot_pensando or animando_distribuicao or animando_jogada:
 		return
 
+	Globais.tocar_sfx("menu_select")
 	decidindo_mao_de_onze = false
 	ponto = 3
 	atualizar_controles()
@@ -1708,6 +1854,7 @@ func correr_mao_de_onze() -> void:
 	if not decidindo_mao_de_onze or rodfim or fim_de_partida or menu_pausa_aberto or bot_pensando or animando_distribuicao or animando_jogada:
 		return
 
+	Globais.tocar_sfx("menu_back")
 	decidindo_mao_de_onze = false
 	ponto = 1
 	bponto += 1
@@ -1751,6 +1898,7 @@ func correr() -> void:
 	if not pode_jogador_correr():
 		return
 
+	Globais.tocar_sfx("menu_back")
 	Globais.cancelar_poder()
 	aguard_bot = false
 	carta_troca = null
@@ -1779,6 +1927,7 @@ func usar_poder() -> void:
 		return
 
 	if Globais.poder_ativo() or aguard_bot:
+		Globais.tocar_sfx("menu_back")
 		Globais.cancelar_poder()
 		aguard_bot = false
 		carta_troca = null
@@ -1787,6 +1936,7 @@ func usar_poder() -> void:
 		atualizar_controles()
 		return
 
+	Globais.tocar_sfx("menu_select")
 	Globais.poder()
 	match Globais.poder_esc:
 		1:

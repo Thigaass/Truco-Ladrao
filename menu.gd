@@ -5,6 +5,9 @@ var overlay_config: ColorRect
 var slider_volume: HSlider
 var label_volume: Label
 var check_mudo: CheckButton
+var slider_volume_sfx: HSlider
+var label_volume_sfx: Label
+var check_mudo_sfx: CheckButton
 var check_tela_cheia: CheckButton
 
 
@@ -20,9 +23,11 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if is_instance_valid(overlay_como_jogar) and overlay_como_jogar.visible:
+			Globais.tocar_sfx("menu_back")
 			overlay_como_jogar.visible = false
 			get_viewport().set_input_as_handled()
 		elif is_instance_valid(overlay_config) and overlay_config.visible:
+			Globais.tocar_sfx("menu_back")
 			overlay_config.visible = false
 			get_viewport().set_input_as_handled()
 
@@ -32,6 +37,7 @@ func criar_botoes_extras() -> void:
 
 	var btn_como_jogar := _criar_botao_menu("Como Jogar", tex_botao, -410.0, -70.0, -150.0, -5.0)
 	btn_como_jogar.pressed.connect(func():
+		Globais.tocar_sfx("menu_select")
 		if is_instance_valid(overlay_config):
 			overlay_config.visible = false
 		if is_instance_valid(overlay_como_jogar):
@@ -175,7 +181,10 @@ func criar_overlay_como_jogar() -> void:
 	btn_fechar.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.16, 0.16), Color(0.95, 0.35, 0.35)))
 	btn_fechar.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
 	btn_fechar.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
-	btn_fechar.pressed.connect(func(): overlay_como_jogar.visible = false)
+	btn_fechar.pressed.connect(func():
+		Globais.tocar_sfx("menu_back")
+		overlay_como_jogar.visible = false
+	)
 	vbox.add_child(btn_fechar)
 
 
@@ -226,16 +235,60 @@ func criar_overlay_config() -> void:
 	check_mudo.add_theme_font_size_override("font_size", 22)
 	check_mudo.button_pressed = Globais.musica_mutada
 	check_mudo.toggled.connect(func(ativado: bool):
+		Globais.tocar_sfx("menu_select")
 		Globais.musica_mutada = ativado
 	)
 	Globais.estilizar_switch(check_mudo)
 	vbox.add_child(check_mudo)
+
+	var linha_vol_sfx := HBoxContainer.new()
+	linha_vol_sfx.add_theme_constant_override("separation", 12)
+	vbox.add_child(linha_vol_sfx)
+
+	var lbl_vol_sfx_titulo := Label.new()
+	lbl_vol_sfx_titulo.text = "Volume dos Efeitos:"
+	lbl_vol_sfx_titulo.add_theme_font_size_override("font_size", 22)
+	lbl_vol_sfx_titulo.add_theme_color_override("font_color", Color.WHITE)
+	linha_vol_sfx.add_child(lbl_vol_sfx_titulo)
+
+	slider_volume_sfx = HSlider.new()
+	slider_volume_sfx.min_value = 0.0
+	slider_volume_sfx.max_value = 1.0
+	slider_volume_sfx.step = 0.05
+	slider_volume_sfx.custom_minimum_size = Vector2(240, 28)
+	slider_volume_sfx.value = Globais.volume_sfx
+	slider_volume_sfx.value_changed.connect(func(valor: float):
+		Globais.volume_sfx = valor
+		_atualizar_label_volume_sfx()
+	)
+	linha_vol_sfx.add_child(slider_volume_sfx)
+
+	label_volume_sfx = Label.new()
+	label_volume_sfx.custom_minimum_size = Vector2(64, 0)
+	label_volume_sfx.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label_volume_sfx.add_theme_font_size_override("font_size", 22)
+	label_volume_sfx.add_theme_color_override("font_color", Color.WHITE)
+	linha_vol_sfx.add_child(label_volume_sfx)
+	_atualizar_label_volume_sfx()
+
+	check_mudo_sfx = CheckButton.new()
+	check_mudo_sfx.text = "Silenciar efeitos"
+	check_mudo_sfx.add_theme_font_size_override("font_size", 22)
+	check_mudo_sfx.button_pressed = Globais.sfx_mutado
+	check_mudo_sfx.toggled.connect(func(ativado: bool):
+		Globais.sfx_mutado = ativado
+		if not ativado:
+			Globais.tocar_sfx("menu_select")
+	)
+	Globais.estilizar_switch(check_mudo_sfx)
+	vbox.add_child(check_mudo_sfx)
 
 	check_tela_cheia = CheckButton.new()
 	check_tela_cheia.text = "Tela cheia"
 	check_tela_cheia.add_theme_font_size_override("font_size", 22)
 	check_tela_cheia.button_pressed = Globais.esta_em_tela_cheia()
 	check_tela_cheia.toggled.connect(func(ativado: bool):
+		Globais.tocar_sfx("menu_select")
 		Globais.alternar_tela_cheia(ativado)
 	)
 	Globais.estilizar_switch(check_tela_cheia)
@@ -250,7 +303,10 @@ func criar_overlay_config() -> void:
 	btn_fechar.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.16, 0.16), Color(0.95, 0.35, 0.35)))
 	btn_fechar.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
 	btn_fechar.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
-	btn_fechar.pressed.connect(func(): overlay_config.visible = false)
+	btn_fechar.pressed.connect(func():
+		Globais.tocar_sfx("menu_back")
+		overlay_config.visible = false
+	)
 	vbox.add_child(btn_fechar)
 
 
@@ -259,23 +315,36 @@ func _atualizar_label_volume() -> void:
 		label_volume.text = "%d%%" % int(round(Globais.volume_musica * 100.0))
 
 
+func _atualizar_label_volume_sfx() -> void:
+	if is_instance_valid(label_volume_sfx):
+		label_volume_sfx.text = "%d%%" % int(round(Globais.volume_sfx * 100.0))
+
+
 func abrir_config() -> void:
+	Globais.tocar_sfx("menu_select")
 	if is_instance_valid(overlay_como_jogar):
 		overlay_como_jogar.visible = false
 	if is_instance_valid(slider_volume):
 		slider_volume.value = Globais.volume_musica
 	_atualizar_label_volume()
 	if is_instance_valid(check_mudo):
-		check_mudo.button_pressed = Globais.musica_mutada
+		check_mudo.set_pressed_no_signal(Globais.musica_mutada)
+	if is_instance_valid(slider_volume_sfx):
+		slider_volume_sfx.value = Globais.volume_sfx
+	_atualizar_label_volume_sfx()
+	if is_instance_valid(check_mudo_sfx):
+		check_mudo_sfx.set_pressed_no_signal(Globais.sfx_mutado)
 	if is_instance_valid(check_tela_cheia):
-		check_tela_cheia.button_pressed = Globais.esta_em_tela_cheia()
+		check_tela_cheia.set_pressed_no_signal(Globais.esta_em_tela_cheia())
 	if is_instance_valid(overlay_config):
 		overlay_config.visible = true
 
 
 func jogar() -> void:
+	Globais.tocar_sfx("jogo_iniciar")
 	get_tree().change_scene_to_file("res://poderes.tscn")
 
 
 func sair() -> void:
+	Globais.tocar_sfx("menu_back")
 	get_tree().quit()

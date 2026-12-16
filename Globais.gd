@@ -11,8 +11,116 @@ var jogador_comeca_proxima_partida: bool = true
 # Configurações de áudio e vídeo
 var volume_musica: float = 0.5
 var musica_mutada: bool = false
+var volume_sfx: float = 0.8
+var sfx_mutado: bool = false
 var _tex_switch_on: ImageTexture
 var _tex_switch_off: ImageTexture
+
+const QTD_PLAYERS_SFX: int = 8
+const SFX_PATHS := {
+	"jogo_iniciar": ["res://sprites/Sons/SFX/Ui/Jogo_Iniciar.wav"],
+	"menu_select": ["res://sprites/Sons/SFX/Ui/Menu_select.wav"],
+	"menu_back": ["res://sprites/Sons/SFX/Ui/Menu_back.wav"],
+	"derrota": ["res://sprites/Sons/SFX/Ui/Derrota.wav"],
+	"carta_jogar": [
+		"res://sprites/Sons/SFX/Cartas/Jogar_1.wav",
+		"res://sprites/Sons/SFX/Cartas/Jogar_2.wav",
+		"res://sprites/Sons/SFX/Cartas/Jogar_3.wav",
+	],
+	"carta_entregar": [
+		"res://sprites/Sons/SFX/Cartas/Entregar_1.wav",
+		"res://sprites/Sons/SFX/Cartas/Entregar_2.wav",
+		"res://sprites/Sons/SFX/Cartas/Entregar_3.wav",
+	],
+	"poder_aumentar": ["res://sprites/Sons/SFX/Poderes/Poder_Aumentar.wav"],
+	"poder_diminuir": ["res://sprites/Sons/SFX/Poderes/Poder_Diminuir.wav"],
+	"poder_ver_carta": ["res://sprites/Sons/SFX/Poderes/Poder_VerCarta.wav"],
+	"poder_trocar_negativo": ["res://sprites/Sons/SFX/Poderes/Poder_CartaTrocar.wav"],
+	"poder_trocar_positivo": [], # Espaço reservado para o áudio de troca por carta melhor
+	"trovao": ["res://sprites/Sons/SFX/Extras/Trovao.wav"],
+	"truco": [
+		"res://sprites/Sons/SFX/Truco/Truco_Davi+Eco.wav",
+		"res://sprites/Sons/SFX/Truco/Truco_Forte+eco.wav",
+		"res://sprites/Sons/SFX/Truco/Truco_forte.wav",
+		"res://sprites/Sons/SFX/Truco/Truco_forte2.wav",
+		"res://sprites/Sons/SFX/Truco/Truco_fraco.wav",
+		"res://sprites/Sons/SFX/Truco/Truco_fraco2.wav",
+		"res://sprites/Sons/SFX/Truco/Truco_gg+eco.wav",
+		"res://sprites/Sons/SFX/Truco/Truco_medio.wav",
+	],
+	"seis": [
+		"res://sprites/Sons/SFX/Truco/Seis_Forte.wav",
+		"res://sprites/Sons/SFX/Truco/Seis_Longo.wav",
+		"res://sprites/Sons/SFX/Truco/Seis_Rapido.wav",
+	],
+	"nove": ["res://sprites/Sons/SFX/Truco/Nove.wav"],
+	"doze": [
+		"res://sprites/Sons/SFX/Truco/Doze.wav",
+		"res://sprites/Sons/SFX/Truco/Doze+Marreco.wav",
+	],
+}
+const SFX_START_OFFSETS := {
+	"res://sprites/Sons/SFX/Extras/Trovao.wav": 0.85,
+}
+
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _sfx_indice_pool: int = 0
+var _sfx_cache: Dictionary = {}
+var _sfx_ultimo_indice: Dictionary = {}
+var _sfx_stream_offsets: Dictionary = {}
+
+
+func _ready() -> void:
+	for _i in range(QTD_PLAYERS_SFX):
+		var player := AudioStreamPlayer.new()
+		add_child(player)
+		_sfx_players.append(player)
+
+	for chave in SFX_PATHS:
+		var streams: Array = []
+		for caminho in SFX_PATHS[chave]:
+			if ResourceLoader.exists(caminho):
+				var stream := load(caminho)
+				if stream != null:
+					streams.append(stream)
+					if SFX_START_OFFSETS.has(caminho):
+						_sfx_stream_offsets[stream] = SFX_START_OFFSETS[caminho]
+		if not streams.is_empty():
+			_sfx_cache[chave] = streams
+
+
+func tocar_sfx(nome: String, variacao_pitch: float = 0.0, volume_offset_db: float = 0.0, inicio_seg: float = -1.0) -> AudioStreamPlayer:
+	if sfx_mutado or volume_sfx <= 0.001 or _sfx_players.is_empty():
+		return null
+
+	var streams: Array = _sfx_cache.get(nome, [])
+	if streams.is_empty():
+		return null
+
+	var idx: int = 0
+	if streams.size() > 1:
+		var ultimo: int = _sfx_ultimo_indice.get(nome, -1)
+		idx = randi_range(0, streams.size() - 1)
+		if idx == ultimo:
+			idx = (idx + 1) % streams.size()
+		_sfx_ultimo_indice[nome] = idx
+
+	var player: AudioStreamPlayer = null
+	for p in _sfx_players:
+		if not p.playing:
+			player = p
+			break
+	if player == null:
+		player = _sfx_players[_sfx_indice_pool]
+		_sfx_indice_pool = (_sfx_indice_pool + 1) % _sfx_players.size()
+
+	var offset: float = inicio_seg if inicio_seg >= 0.0 else float(_sfx_stream_offsets.get(streams[idx], 0.0))
+	player.stream = streams[idx]
+	player.volume_db = linear_to_db(clampf(volume_sfx, 0.001, 1.0)) + volume_offset_db
+	player.pitch_scale = 1.0 + randf_range(-variacao_pitch, variacao_pitch) if variacao_pitch > 0.0 else 1.0
+	player.set_meta("inicio_seg", offset)
+	player.play(offset)
+	return player
 
 
 func aplicar_volume_musica(player: AudioStreamPlayer) -> void:
