@@ -9,11 +9,14 @@ var slider_volume_sfx: HSlider
 var label_volume_sfx: Label
 var check_mudo_sfx: CheckButton
 var check_tela_cheia: CheckButton
+var _saindo: bool = false
 
 
 func _ready() -> void:
 	$Panel/Jogar.pressed.connect(jogar)
 	$Panel/Sair.pressed.connect(sair)
+	_aplicar_feedback_botao($Panel/Jogar)
+	_aplicar_feedback_botao($Panel/Sair)
 
 	criar_botoes_extras()
 	criar_overlay_como_jogar()
@@ -33,9 +36,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func criar_botoes_extras() -> void:
-	var tex_botao: Texture2D = load("res://sprites/PlaceHolders/Butao.png")
+	var tex_como_jogar: Texture2D = load("res://sprites/GUI/BotaoMenu/BotaoComoJogar.png")
+	var tex_config: Texture2D = load("res://sprites/GUI/BotaoMenu/BotaoConfig.png")
 
-	var btn_como_jogar := _criar_botao_menu("Como Jogar", tex_botao, -410.0, -70.0, -150.0, -5.0)
+	var btn_como_jogar := _criar_botao_menu("Como Jogar", tex_como_jogar, -470.0, -130.0, -170.0, -30.0)
 	btn_como_jogar.pressed.connect(func():
 		Globais.tocar_sfx("menu_select")
 		if is_instance_valid(overlay_config):
@@ -45,7 +49,7 @@ func criar_botoes_extras() -> void:
 	)
 	$Panel.add_child(btn_como_jogar)
 
-	var btn_config := _criar_botao_menu("Configurações", tex_botao, 150.0, -70.0, 410.0, -5.0)
+	var btn_config := _criar_botao_menu("Configurações", tex_config, 170.0, -130.0, 470.0, -30.0)
 	btn_config.pressed.connect(abrir_config)
 	$Panel.add_child(btn_config)
 
@@ -72,18 +76,30 @@ func _criar_botao_menu(
 	btn.texture_normal = textura
 	btn.texture_hover = textura
 	btn.texture_pressed = textura
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn.ignore_texture_size = true
-	btn.stretch_mode = TextureButton.STRETCH_SCALE
-
-	var lbl := Label.new()
-	lbl.text = texto
-	lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.add_theme_font_size_override("font_size", 24)
-	btn.add_child(lbl)
+	btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	btn.tooltip_text = texto
+	_aplicar_feedback_botao(btn)
 	return btn
+
+
+func _aplicar_feedback_botao(btn: TextureButton) -> void:
+	if btn == null:
+		return
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.mouse_entered.connect(func():
+		btn.self_modulate = Color(1.18, 1.18, 1.18, 1.0)
+	)
+	btn.mouse_exited.connect(func():
+		btn.self_modulate = Color.WHITE
+	)
+	btn.button_down.connect(func():
+		btn.self_modulate = Color(0.82, 0.82, 0.82, 1.0)
+	)
+	btn.button_up.connect(func():
+		btn.self_modulate = Color(1.18, 1.18, 1.18, 1.0) if btn.is_hovered() else Color.WHITE
+	)
 
 
 func _criar_painel_modal() -> Dictionary:
@@ -346,5 +362,13 @@ func jogar() -> void:
 
 
 func sair() -> void:
-	Globais.tocar_sfx("menu_back")
+	if _saindo:
+		return
+	_saindo = true
+	var player := Globais.tocar_sfx("menu_back")
+	var espera: float = 0.0
+	if player != null and player.stream != null:
+		espera = clampf(player.stream.get_length(), 0.05, 0.30)
+	if espera > 0.0:
+		await get_tree().create_timer(espera).timeout
 	get_tree().quit()

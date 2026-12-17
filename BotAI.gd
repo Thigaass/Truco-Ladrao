@@ -198,7 +198,7 @@ func escolher_indice_carta(cartas_bot: Array[Carta], estado: Dictionary) -> int:
 	return idx_max
 
 
-func avaliar_forca_mao(cartas_bot: Array[Carta], estado: Dictionary) -> float:
+func _coletar_valores_bot(cartas_bot: Array[Carta], estado: Dictionary) -> Array[int]:
 	var valores: Array[int] = []
 	for carta in cartas_bot:
 		valores.append(carta.valor)
@@ -208,9 +208,43 @@ func avaliar_forca_mao(cartas_bot: Array[Carta], estado: Dictionary) -> float:
 	var valor_bot_mesa: int = estado.get("valor_bot_mesa", 0)
 	if cartas_na_vaza == 1 and not jogador_comecou_vaza and valor_bot_mesa > 0:
 		valores.append(valor_bot_mesa)
+	return valores
 
-	if valores.is_empty():
-		return 0.0
+
+func _maior_valor(valores: Array[int]) -> int:
+	var maior: int = 0
+	for v in valores:
+		maior = maxi(maior, v)
+	return maior
+
+
+func _contar_cartas_imbativeis(valores_bot: Array[int]) -> int:
+	var vistas: Array[int] = []
+	vistas.append_array(cartas_jogador_vistas)
+	vistas.append_array(cartas_bot_vistas)
+	vistas.append_array(valores_bot)
+
+	var max_nao_vista: int = 10
+	for manilha in [14, 13, 12, 11]:
+		if not vistas.has(manilha):
+			max_nao_vista = manilha
+			break
+
+	if poder_jogador_usado == 1:
+		max_nao_vista += 1
+
+	var imbativeis: int = 0
+	for v in valores_bot:
+		if v > max_nao_vista:
+			imbativeis += 1
+	return imbativeis
+
+
+func _eh_vitoria_imediata(maior_bruto: int, estado: Dictionary) -> bool:
+	var cartas_na_vaza: int = estado.get("cartas_na_vaza", 0)
+	var jogador_comecou_vaza: bool = estado.get("jogador_comecou_vaza", true)
+	if cartas_na_vaza != 1 or not jogador_comecou_vaza:
+		return false
 
 	var vaza_atual: int = estado.get("vaza_atual", 0)
 	var valor_mesa: int = estado.get("valor_mesa", 0)
@@ -219,20 +253,55 @@ func avaliar_forca_mao(cartas_bot: Array[Carta], estado: Dictionary) -> float:
 	var e_count: int = estado.get("E", 0)
 	var primeiramao: int = estado.get("primeiramao", 0)
 
-	var maior_bruto: int = 0
-	for v in valores:
-		maior_bruto = maxi(maior_bruto, v)
+	return (
+		(l_count == 1 and w_count == 0 and maior_bruto >= valor_mesa)
+		or (e_count == 1 and maior_bruto > valor_mesa)
+		or (vaza_atual == 2 and (maior_bruto > valor_mesa or (maior_bruto == valor_mesa and primeiramao == 2)))
+	)
 
-	# Checagem matemática imediata quando o jogador já jogou na vaza
+
+func _tem_vitoria_garantida(cartas_bot: Array[Carta], estado: Dictionary) -> bool:
+	var valores: Array[int] = _coletar_valores_bot(cartas_bot, estado)
+	if valores.is_empty():
+		return false
+
+	var maior_bruto: int = _maior_valor(valores)
+	if _eh_vitoria_imediata(maior_bruto, estado):
+		return true
+
+	var vaza_atual: int = estado.get("vaza_atual", 0)
+	var l_count: int = estado.get("L", 0)
+	var e_count: int = estado.get("E", 0)
+	var imbativeis: int = _contar_cartas_imbativeis(valores)
+
+	if imbativeis >= 2:
+		return true
+	if imbativeis >= 1 and (l_count == 1 or e_count >= 1 or vaza_atual == 2):
+		return true
+	return false
+
+
+func avaliar_forca_mao(cartas_bot: Array[Carta], estado: Dictionary) -> float:
+	var valores: Array[int] = _coletar_valores_bot(cartas_bot, estado)
+	if valores.is_empty():
+		return 0.0
+
+	var cartas_na_vaza: int = estado.get("cartas_na_vaza", 0)
+	var jogador_comecou_vaza: bool = estado.get("jogador_comecou_vaza", true)
+	var vaza_atual: int = estado.get("vaza_atual", 0)
+	var valor_mesa: int = estado.get("valor_mesa", 0)
+	var w_count: int = estado.get("W", 0)
+	var l_count: int = estado.get("L", 0)
+	var e_count: int = estado.get("E", 0)
+	var primeiramao: int = estado.get("primeiramao", 0)
+
+	var maior_bruto: int = _maior_valor(valores)
+
+	# Checagem matemática imediata ou vitória garantida pelas cartas restantes
+	if _tem_vitoria_garantida(cartas_bot, estado):
+		return 0.98
+
 	if cartas_na_vaza == 1 and jogador_comecou_vaza:
-		var vitoria_imediata: bool = (
-			(l_count == 1 and w_count == 0 and maior_bruto >= valor_mesa)
-			or (e_count == 1 and maior_bruto > valor_mesa)
-			or (vaza_atual == 2 and (maior_bruto > valor_mesa or (maior_bruto == valor_mesa and primeiramao == 2)))
-		)
-		if vitoria_imediata:
-			return 0.98
-
 		var derrota_imediata: bool = (
 			(w_count == 1 and l_count == 0 and maior_bruto <= valor_mesa)
 			or (e_count == 1 and maior_bruto < valor_mesa)
@@ -368,9 +437,17 @@ func decidir_pedir_truco(cartas_bot: Array[Carta], estado: Dictionary) -> bool:
 				return true
 		return false
 
-	# Mão praticamente ganha: pede com frequência para pressionar o jogador
+	var valores: Array[int] = _coletar_valores_bot(cartas_bot, estado)
+	var maior_bruto: int = _maior_valor(valores)
+
+	if _tem_vitoria_garantida(cartas_bot, estado):
+		if vaza_atual == 0 and not _eh_vitoria_imediata(maior_bruto, estado):
+			return randf() < 0.85
+		return true
+
+	# Mão praticamente ganha: pede com alta frequência para pressionar o jogador
 	if forca >= 0.95:
-		return randf() < 0.68
+		return randf() < (0.85 if vaza_atual == 0 else 0.92)
 
 	var limiares: Array[float] = [0.66, 0.76, 0.85, 0.91]
 	var limiar: float = limiares[clampi(proximo_nivel - 1, 0, 3)]
@@ -384,7 +461,11 @@ func decidir_pedir_truco(cartas_bot: Array[Carta], estado: Dictionary) -> bool:
 			limiar -= 0.02
 
 	if forca >= limiar:
-		var chance_valor: float = 0.55 if proximo_nivel == 1 else 0.60
+		var margem: float = clampf((forca - limiar) / 0.25, 0.0, 1.0)
+		var base_chance: float = 0.62 if proximo_nivel == 1 else 0.68
+		var chance_valor: float = clampf(base_chance + margem * 0.28, 0.62, 0.94)
+		if forca >= 0.72 and maior_bruto >= 14 and vaza_atual == 0 and proximo_nivel == 1:
+			chance_valor = maxf(chance_valor, 0.82)
 		if randf() < chance_valor:
 			return true
 
@@ -436,6 +517,9 @@ func decidir_resposta_truco(cartas_bot: Array[Carta], estado: Dictionary, proxim
 	var limiares_aceitar: Array[float] = [0.42, 0.55, 0.67, 0.77]
 	var limiares_aumentar: Array[float] = [0.73, 0.83, 0.90, 2.0]
 	var idx_lvl: int = clampi(proximo_nivel - 1, 0, 3)
+
+	if _tem_vitoria_garantida(cartas_bot, estado):
+		return "aumentar" if proximo_nivel < 4 else "aceitar"
 
 	if proximo_nivel < 4:
 		if forca_efetiva >= limiares_aumentar[idx_lvl] and randf() < 0.65:

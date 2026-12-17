@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwl3rrf5l5p1b"
-path="res://.godot/imported/3_Espadas.png-18941ed009b63bf8aa43ff9c2df5882c.ctex"
+uid="uid://bqlxiiingke7e"
+path="res://.godot/imported/SetaProxRodada.png-29677aedf197d7182bc9fa273a9805d0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://sprites/cartas/3_Espadas.png"
-dest_files=["res://.godot/imported/3_Espadas.png-18941ed009b63bf8aa43ff9c2df5882c.ctex"]
+source_file="res://sprites/GUI/SetaProxRodada.png"
+dest_files=["res://.godot/imported/SetaProxRodada.png-29677aedf197d7182bc9fa273a9805d0.ctex"]
 
 [params]
 

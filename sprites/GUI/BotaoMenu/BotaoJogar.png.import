@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bfa2d8mfpb8o8"
-path="res://.godot/imported/Botao3Apertado.png.png-45b49c871e4f5669ec29dc67d607e490.ctex"
+uid="uid://sdfbgytyssor"
+path="res://.godot/imported/BotaoJogar.png-eb2f147bdd8e8edf8eea91d9c6e5116c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://sprites/GUI/BotaoTruco/Botao3Apertado.png.png"
-dest_files=["res://.godot/imported/Botao3Apertado.png.png-45b49c871e4f5669ec29dc67d607e490.ctex"]
+source_file="res://sprites/GUI/BotaoMenu/BotaoJogar.png"
+dest_files=["res://.godot/imported/BotaoJogar.png-eb2f147bdd8e8edf8eea91d9c6e5116c.ctex"]
 
 [params]
 

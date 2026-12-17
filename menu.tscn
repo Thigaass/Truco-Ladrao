@@ -1,8 +1,10 @@
 [gd_scene format=3 uid="uid://b50tit581t8a7"]
 
 [ext_resource type="Script" uid="uid://77m411f3d5if" path="res://menu.gd" id="1_lti8b"]
-[ext_resource type="Texture2D" uid="uid://dpo8wmidv3gek" path="res://sprites/PlaceHolders/Butao.png" id="2_ouk20"]
+[ext_resource type="Texture2D" path="res://sprites/GUI/BotaoMenu/BotaoJogar.png" id="2_jogar"]
 [ext_resource type="Texture2D" uid="uid://pmkci3yjdmyh" path="res://sprites/PlaceHolders/cenario.png" id="3_cenario"]
+[ext_resource type="Texture2D" path="res://sprites/GUI/BotaoMenu/BotaoSair.png" id="4_sair"]
+[ext_resource type="Texture2D" path="res://sprites/GUI/Titulo.png" id="5_titulo"]
 
 [node name="menu" type="Control" unique_id=423173807]
 layout_mode = 3
@@ -33,23 +35,23 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Titulo" type="Label" parent="Panel" unique_id=1913860033]
+[node name="Titulo" type="TextureRect" parent="Panel" unique_id=1913860033]
 layout_mode = 1
 anchors_preset = -1
 anchor_left = 0.5
-anchor_top = 0.44375
+anchor_top = 0.43
 anchor_right = 0.5
-anchor_bottom = 0.44375
-offset_left = -360.0
-offset_top = -50.0
-offset_right = 360.0
-offset_bottom = 50.0
+anchor_bottom = 0.43
+offset_left = -430.0
+offset_top = -200.0
+offset_right = 430.0
+offset_bottom = 200.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_font_sizes/font_size = 72
-text = "Truco Ladrão!"
-horizontal_alignment = 1
-vertical_alignment = 1
+mouse_filter = 2
+texture = ExtResource("5_titulo")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="Jogar" type="TextureButton" parent="Panel" unique_id=1232249640]
 layout_mode = 1
@@ -58,17 +60,20 @@ anchor_left = 0.5
 anchor_top = 0.9
 anchor_right = 0.5
 anchor_bottom = 0.9
-offset_left = -130.0
-offset_top = -70.0
-offset_right = 130.0
-offset_bottom = -5.0
+offset_left = -150.0
+offset_top = -130.0
+offset_right = 150.0
+offset_bottom = -30.0
 grow_horizontal = 2
 grow_vertical = 2
-texture_normal = ExtResource("2_ouk20")
+tooltip_text = "Jogar"
+texture_filter = 1
+texture_normal = ExtResource("2_jogar")
 ignore_texture_size = true
-stretch_mode = 0
+stretch_mode = 5
 
 [node name="Label" type="Label" parent="Panel/Jogar" unique_id=1232249641]
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -87,17 +92,20 @@ anchor_left = 0.5
 anchor_top = 0.9
 anchor_right = 0.5
 anchor_bottom = 0.9
-offset_left = -130.0
-offset_top = 5.0
-offset_right = 130.0
-offset_bottom = 70.0
+offset_left = -150.0
+offset_top = -14.0
+offset_right = 150.0
+offset_bottom = 86.0
 grow_horizontal = 2
 grow_vertical = 2
-texture_normal = ExtResource("2_ouk20")
+tooltip_text = "Sair"
+texture_filter = 1
+texture_normal = ExtResource("4_sair")
 ignore_texture_size = true
-stretch_mode = 0
+stretch_mode = 5
 
 [node name="Label" type="Label" parent="Panel/Sair" unique_id=2008479940]
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

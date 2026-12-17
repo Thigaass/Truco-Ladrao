@@ -21,7 +21,14 @@ const SFX_PATHS := {
 	"jogo_iniciar": ["res://sprites/Sons/SFX/Ui/Jogo_Iniciar.wav"],
 	"menu_select": ["res://sprites/Sons/SFX/Ui/Menu_select.wav"],
 	"menu_back": ["res://sprites/Sons/SFX/Ui/Menu_back.wav"],
+	"vitoria": ["res://sprites/Sons/SFX/Ui/Vitoria.wav"],
 	"derrota": ["res://sprites/Sons/SFX/Ui/Derrota.wav"],
+	"vitoria_round": ["res://sprites/Sons/SFX/Ui/Vitoria_Round2.wav"],
+	"derrota_round": ["res://sprites/Sons/SFX/Ui/Derrota_Round.wav"],
+	"empate_round": [
+		"res://sprites/Sons/SFX/Ui/Empate_Round.wav",
+		"res://sprites/Sons/SFX/Ui/Amarrou.wav",
+	],
 	"carta_jogar": [
 		"res://sprites/Sons/SFX/Cartas/Jogar_1.wav",
 		"res://sprites/Sons/SFX/Cartas/Jogar_2.wav",
@@ -36,8 +43,10 @@ const SFX_PATHS := {
 	"poder_diminuir": ["res://sprites/Sons/SFX/Poderes/Poder_Diminuir.wav"],
 	"poder_ver_carta": ["res://sprites/Sons/SFX/Poderes/Poder_VerCarta.wav"],
 	"poder_trocar_negativo": ["res://sprites/Sons/SFX/Poderes/Poder_CartaTrocar.wav"],
-	"poder_trocar_positivo": [], # Espaço reservado para o áudio de troca por carta melhor
+	"poder_trocar_positivo": ["res://sprites/Sons/SFX/Poderes/Poder_CartaTroca(positivo).wav"],
 	"trovao": ["res://sprites/Sons/SFX/Extras/Trovao.wav"],
+	"som_pato": ["res://sprites/Sons/SFX/Extras/Som_Pato.wav"],
+	"vamo_marreco": ["res://sprites/Sons/SFX/Extras/VamoMarreco.wav"],
 	"truco": [
 		"res://sprites/Sons/SFX/Truco/Truco_Davi+Eco.wav",
 		"res://sprites/Sons/SFX/Truco/Truco_Forte+eco.wav",
@@ -71,6 +80,7 @@ var _sfx_stream_offsets: Dictionary = {}
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	for _i in range(QTD_PLAYERS_SFX):
 		var player := AudioStreamPlayer.new()
 		add_child(player)
