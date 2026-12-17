@@ -343,7 +343,7 @@ func posicionar_botoes() -> void:
 		return
 
 	var tamanho_viewport: Vector2 = get_viewport_rect().size
-	BotaoTruco.position = Vector2(739.0, 910.0)
+	BotaoTruco.position = Vector2(730.0, 912.0)
 	BotaoPoder.position = Vector2(965.0, 928.0)
 
 	if is_instance_valid(painel_truco_bot):
@@ -426,6 +426,28 @@ func atualizar_painel_mao_de_onze() -> void:
 	painel_mao_de_onze.position = Vector2((get_viewport_rect().size.x - tamanho.x) * 0.5, 330.0)
 
 
+func _centralizar_textura(textura: Texture2D) -> Texture2D:
+	if textura == null:
+		return null
+	var img := textura.get_image()
+	if img == null:
+		return textura
+	if img.is_compressed():
+		img.decompress()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var usado: Rect2i = img.get_used_rect()
+	if usado.size.x <= 0 or usado.size.y <= 0:
+		return textura
+	var destino := Image.create_empty(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8)
+	var offset := Vector2i(
+		floori((img.get_width() - usado.size.x) * 0.5),
+		floori((img.get_height() - usado.size.y) * 0.5)
+	)
+	destino.blit_rect(img, usado, offset)
+	return ImageTexture.create_from_image(destino)
+
+
 func atualizar_botao_truco() -> void:
 	if not is_instance_valid(BotaoTruco):
 		return
@@ -450,9 +472,11 @@ func atualizar_botao_truco() -> void:
 				tex_normal = load("res://sprites/GUI/BotaoTruco/Botao12AntesdeApertar.png")
 				tex_pressed = load("res://sprites/GUI/BotaoTruco/Botao12Apertado.png")
 			_:
-				tex_normal = load("res://sprites/GUI/BotaoTruco/Botao12Apertado.png")
+				tex_normal = load("res://sprites/GUI/BotaoTruco/Botao12AntesdeApertar.png")
 				tex_pressed = load("res://sprites/GUI/BotaoTruco/Botao12Apertado.png")
 
+		tex_normal = _centralizar_textura(tex_normal)
+		tex_pressed = _centralizar_textura(tex_pressed)
 		var mascara: BitMap = Globais.criar_mascara_alpha(tex_normal)
 
 		cache_truco[nivel] = {
@@ -465,7 +489,7 @@ func atualizar_botao_truco() -> void:
 	BotaoTruco.texture_normal = dados["normal"]
 	BotaoTruco.texture_hover = dados["normal"]
 	BotaoTruco.texture_pressed = dados["pressed"]
-	BotaoTruco.texture_disabled = dados["pressed"]
+	BotaoTruco.texture_disabled = dados["normal"]
 	BotaoTruco.texture_click_mask = dados["mask"]
 
 	BotaoTruco.disabled = not pode_jogador_trucar()
@@ -1162,7 +1186,8 @@ func agendar_jogada_bot(atraso: float = 0.9, permitir_truco: bool = true) -> voi
 	var id_atual: int = rodada_id
 	await get_tree().create_timer(atraso, false).timeout
 	if not is_inside_tree() or rodfim or id_atual != rodada_id:
-		bot_pensando = false
+		if id_atual == rodada_id:
+			bot_pensando = false
 		return
 	bot_pensando = false
 	BotTurno(permitir_truco)
@@ -1457,10 +1482,13 @@ func carta_clicada(
 		status_label.text = ""
 		atualizar_controles()
 
+		var id_atual_poder: int = rodada_id
 		if carta.valor > 14:
 			Globais.tocar_sfx("poder_aumentar")
 			var tween := animar_poder_carta(area, sprite_carta, tex_antigo, null)
 			tween.finished.connect(func():
+				if not is_inside_tree() or id_atual_poder != rodada_id:
+					return
 				animando_poder = false
 				atualizar_controles()
 				if not is_instance_valid(area):
@@ -1473,6 +1501,8 @@ func carta_clicada(
 			var tex_novo: Texture2D = load(caminho_novo) if caminho_novo != "" else null
 			var tween := animar_poder_carta(area, sprite_carta, tex_antigo, tex_novo)
 			tween.finished.connect(func():
+				if not is_inside_tree() or id_atual_poder != rodada_id:
+					return
 				animando_poder = false
 				atualizar_controles()
 			)
@@ -1520,7 +1550,8 @@ func carta_clicada(
 	var destino: Vector2 = obter_posicao_carta_mesa(cartas_na_vaza)
 	await animar_carta_para_mesa(area, destino, id_atual)
 	if not is_inside_tree() or rodfim or id_atual != rodada_id:
-		animando_jogada = false
+		if id_atual == rodada_id:
+			animando_jogada = false
 		return
 	animando_jogada = false
 
@@ -1629,7 +1660,8 @@ func BotTurno(permitir_truco: bool = true) -> void:
 	var destino: Vector2 = obter_posicao_carta_mesa(cartas_na_vaza)
 	await animar_carta_para_mesa(area2, destino, id_atual)
 	if not is_inside_tree() or rodfim or id_atual != rodada_id:
-		animando_jogada = false
+		if id_atual == rodada_id:
+			animando_jogada = false
 		return
 	animando_jogada = false
 
@@ -1693,8 +1725,11 @@ func bot_carta_clicada(
 		atualizar_controles()
 
 		Globais.tocar_sfx("poder_diminuir")
+		var id_atual_poder3: int = rodada_id
 		var tween := animar_poder_carta(area_bot, sprite_bot, sprite_bot.texture, null)
 		tween.finished.connect(func():
+			if not is_inside_tree() or id_atual_poder3 != rodada_id:
+				return
 			animando_poder = false
 			atualizar_controles()
 		)
@@ -1766,12 +1801,14 @@ func processar_pedido_truco_jogador(proximo_nivel: int) -> void:
 
 	await executar_efeito_truco(proximo_nivel, id_atual)
 	if not is_inside_tree() or rodfim or id_atual != rodada_id:
-		bot_pensando = false
+		if id_atual == rodada_id:
+			bot_pensando = false
 		return
 
 	await get_tree().create_timer(randf_range(0.25, 0.55), false).timeout
 	if not is_inside_tree() or rodfim or id_atual != rodada_id:
-		bot_pensando = false
+		if id_atual == rodada_id:
+			bot_pensando = false
 		return
 	bot_pensando = false
 
@@ -1962,7 +1999,8 @@ func processar_mao_de_onze_bot() -> void:
 	var id_atual: int = rodada_id
 	await get_tree().create_timer(randf_range(0.9, 1.3), false).timeout
 	if not is_inside_tree() or rodfim or id_atual != rodada_id:
-		bot_pensando = false
+		if id_atual == rodada_id:
+			bot_pensando = false
 		return
 	bot_pensando = false
 
