@@ -324,8 +324,8 @@ func sprite_poder(botao: TextureButton) -> void:
 
 	botao.ignore_texture_size = true
 	botao.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	botao.custom_minimum_size = Vector2(244, 244)
-	botao.size = Vector2(244, 244)
+	botao.custom_minimum_size = Vector2(180, 180)
+	botao.size = Vector2(180, 180)
 	botao.scale = Vector2.ONE
 
 #endregion

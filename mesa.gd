@@ -216,8 +216,8 @@ func criar_botao() -> void:
 
 	BotaoTruco.ignore_texture_size = true
 	BotaoTruco.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	BotaoTruco.custom_minimum_size = Vector2(290, 290)
-	BotaoTruco.size = Vector2(290, 290)
+	BotaoTruco.custom_minimum_size = Vector2(220, 220)
+	BotaoTruco.size = Vector2(220, 220)
 	BotaoTruco.scale = Vector2.ONE
 
 	Globais.sprite_poder(BotaoPoder)
@@ -343,10 +343,8 @@ func posicionar_botoes() -> void:
 		return
 
 	var tamanho_viewport: Vector2 = get_viewport_rect().size
-	var altura_viewport: float = tamanho_viewport.y
-	var centro_y: float = clampf(altura_viewport - 96.0, 1045.0, 1125.0)
-	BotaoTruco.position = Vector2(704.0, centro_y - 148.0)
-	BotaoPoder.position = Vector2(933.0, centro_y - 127.0)
+	BotaoTruco.position = Vector2(739.0, 910.0)
+	BotaoPoder.position = Vector2(965.0, 928.0)
 
 	if is_instance_valid(painel_truco_bot):
 		painel_truco_bot.reset_size()
