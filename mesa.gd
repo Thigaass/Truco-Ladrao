@@ -429,7 +429,7 @@ func atualizar_painel_mao_de_onze() -> void:
 func _centralizar_textura(textura: Texture2D) -> Texture2D:
 	if textura == null:
 		return null
-	var img := textura.get_image()
+	var img = textura.get_image()
 	if img == null:
 		return textura
 	if img.is_compressed():
@@ -571,7 +571,7 @@ func atualizar_valor_mao() -> void:
 	if not is_instance_valid(painel_valor_mao) or not is_instance_valid(label_valor_mao):
 		return
 
-	var estilo := painel_valor_mao.get_theme_stylebox("panel") as StyleBoxFlat
+	var estilo = painel_valor_mao.get_theme_stylebox("panel") as StyleBoxFlat
 	if mao_de_ferro:
 		label_valor_mao.text = "MÃO DE FERRO (1 pt)"
 		label_valor_mao.add_theme_color_override("font_color", Color(1.0, 0.55, 0.35, 1.0))
@@ -974,7 +974,7 @@ func turno() -> void:
 
 	# Cartas do jogador
 	for i in range(3):
-		var carta := Globais.maoP[i]
+		var carta = Globais.maoP[i]
 		var area := Area2D.new()
 		area.input_pickable = true
 		area.collision_layer = 1
@@ -1005,7 +1005,7 @@ func turno() -> void:
 
 	# Cartas do bot
 	for j in range(3):
-		var carta2 := Globais.maoO[j]
+		var carta2 = Globais.maoO[j]
 		var area2 := Area2D.new()
 		area2.input_pickable = true
 		area2.collision_layer = 1
@@ -1140,7 +1140,7 @@ func animar_distribuicao_baralho(areas_jogador: Array[Area2D], areas_bot_mao: Ar
 
 		if revelar:
 			var carta_dados: Carta = area.get_meta("carta")
-			var sprite_carta := area.get_meta("sprite") as Sprite2D
+			var sprite_carta = area.get_meta("sprite") as Sprite2D
 			if sprite_carta != null and carta_dados != null:
 				var tex_frente: Texture2D = load("res://sprites/cartas/" + carta_dados.num + "_" + carta_dados.naipe + ".png")
 				tween_carta.tween_property(sprite_carta, "scale:x", 0.0, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
@@ -1468,7 +1468,7 @@ func carta_clicada(
 
 	# Poder 1: aumentar valor da carta do jogador
 	if Globais.arg_carta:
-		var sprite_carta := area.get_meta("sprite") as Sprite2D
+		var sprite_carta = area.get_meta("sprite") as Sprite2D
 		if sprite_carta == null:
 			return
 
@@ -1533,7 +1533,7 @@ func carta_clicada(
 	area.set_meta("na_mao", false)
 	area.input_pickable = false
 	if mao_de_ferro:
-		var sprite_jogada := area.get_meta("sprite") as Sprite2D
+		var sprite_jogada = area.get_meta("sprite") as Sprite2D
 		if sprite_jogada != null:
 			sprite_jogada.texture = load("res://sprites/cartas/" + carta.num + "_" + carta.naipe + ".png")
 	cartas_jogadas += 1
@@ -1568,9 +1568,10 @@ func _on_carta_jogador_hover(area: Area2D, entrou: bool) -> void:
 	if entrou and (rodfim or fim_de_partida or menu_pausa_aberto or animando_distribuicao or animando_poder or animando_jogada):
 		return
 
-	var tween_anterior = area.get_meta("tween_hover", null)
-	if tween_anterior is Tween and tween_anterior.is_valid():
-		tween_anterior.kill()
+	if area.has_meta("tween_hover"):
+		var tween_anterior = area.get_meta("tween_hover")
+		if tween_anterior is Tween and tween_anterior.is_valid():
+			tween_anterior.kill()
 
 	var y_base: float = area.get_meta("y_base", 850.0)
 	var y_alvo: float = y_base - 24.0 if entrou else y_base
@@ -1589,10 +1590,11 @@ func animar_carta_para_mesa(area: Area2D, destino: Vector2, _id_atual: int) -> v
 
 	Globais.tocar_sfx("carta_jogar", 0.04)
 
-	var tween_anterior = area.get_meta("tween_hover", null)
-	if tween_anterior is Tween and tween_anterior.is_valid():
-		tween_anterior.kill()
-	area.set_meta("tween_hover", null)
+	if area.has_meta("tween_hover"):
+		var tween_anterior = area.get_meta("tween_hover")
+		if tween_anterior is Tween and tween_anterior.is_valid():
+			tween_anterior.kill()
+		area.remove_meta("tween_hover")
 	area.scale = Vector2.ONE
 
 	var tween: Tween = area.create_tween()
@@ -1710,7 +1712,7 @@ func bot_carta_clicada(
 	if Globais.arg_carta_bot:
 		if not cartas_bot.has(carta_bot):
 			return
-		var sprite_bot := area_bot.get_meta("sprite") as Sprite2D
+		var sprite_bot = area_bot.get_meta("sprite") as Sprite2D
 		if sprite_bot == null:
 			return
 
@@ -1742,7 +1744,7 @@ func bot_carta_clicada(
 	if indice_jogador == -1 or indice_bot == -1 or indice_mao_bot == -1:
 		return
 
-	var sprite_troca := area_troca.get_meta("sprite") as Sprite2D
+	var sprite_troca = area_troca.get_meta("sprite") as Sprite2D
 	if sprite_troca == null:
 		return
 
@@ -2032,14 +2034,14 @@ func revelar_cartas_bot() -> void:
 		if i >= sprites_bot.size() or not is_instance_valid(sprites_bot[i]):
 			continue
 
-		var sprite_bot := sprites_bot[i]
+		var sprite_bot = sprites_bot[i]
 		if sprite_bot.texture != tex_verso:
 			continue
 
-		var carta_bot := cartas_bot[i]
+		var carta_bot = cartas_bot[i]
 		var tex_frente: Texture2D = load("res://sprites/cartas/" + carta_bot.num + "_" + carta_bot.naipe + ".png")
 		var escala_x: float = sprite_bot.scale.x
-		var tween_virar := sprite_bot.create_tween()
+		var tween_virar = sprite_bot.create_tween()
 		tween_virar.tween_property(sprite_bot, "scale:x", 0.0, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		tween_virar.tween_callback(func():
 			if is_instance_valid(sprite_bot):
@@ -2278,7 +2280,7 @@ func adicionar_indicador_poder(area: Area2D, caminho_icone: String) -> void:
 
 	var tex_size: Vector2 = indicador.texture.get_size()
 	var largura_visivel: float = tex_size.x
-	var img := indicador.texture.get_image()
+	var img = indicador.texture.get_image()
 	if img != null:
 		if img.is_compressed():
 			img.decompress()

@@ -365,7 +365,7 @@ func sair() -> void:
 	if _saindo:
 		return
 	_saindo = true
-	var player := Globais.tocar_sfx("menu_back")
+	var player = Globais.tocar_sfx("menu_back")
 	var espera: float = 0.0
 	if player != null and player.stream != null:
 		espera = clampf(player.stream.get_length(), 0.05, 0.30)
