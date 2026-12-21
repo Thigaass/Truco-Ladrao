@@ -1,7 +1,14 @@
 extends Control
 
+var btn_como_jogar: TextureButton
+var btn_config: TextureButton
 var overlay_como_jogar: ColorRect
 var overlay_config: ColorRect
+var corpo_como_jogar: Label
+var scroll_como_jogar: ScrollContainer
+var scroll_config: ScrollContainer
+var painel_como_jogar: PanelContainer
+var painel_config: PanelContainer
 var slider_volume: HSlider
 var label_volume: Label
 var check_mudo: CheckButton
@@ -18,9 +25,25 @@ func _ready() -> void:
 	_aplicar_feedback_botao($Panel/Jogar)
 	_aplicar_feedback_botao($Panel/Sair)
 
+	if Globais.eh_web():
+		$Panel/Sair.visible = false
+
 	criar_botoes_extras()
 	criar_overlay_como_jogar()
 	criar_overlay_config()
+
+	get_viewport().size_changed.connect(reorganizar_layout)
+	Globais.orientacao_mudou.connect(_on_orientacao_mudou)
+	reorganizar_layout()
+
+
+func _exit_tree() -> void:
+	if Globais.orientacao_mudou.is_connected(_on_orientacao_mudou):
+		Globais.orientacao_mudou.disconnect(_on_orientacao_mudou)
+
+
+func _on_orientacao_mudou(_retrato: bool) -> void:
+	reorganizar_layout()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -39,7 +62,7 @@ func criar_botoes_extras() -> void:
 	var tex_como_jogar: Texture2D = load("res://sprites/GUI/BotaoMenu/BotaoComoJogar.png")
 	var tex_config: Texture2D = load("res://sprites/GUI/BotaoMenu/BotaoConfig.png")
 
-	var btn_como_jogar := _criar_botao_menu("Como Jogar", tex_como_jogar, -470.0, -130.0, -170.0, -30.0)
+	btn_como_jogar = _criar_botao_menu("Como Jogar", tex_como_jogar, -470.0, -130.0, -170.0, -30.0)
 	btn_como_jogar.pressed.connect(func():
 		Globais.tocar_sfx("menu_select")
 		if is_instance_valid(overlay_config):
@@ -49,9 +72,117 @@ func criar_botoes_extras() -> void:
 	)
 	$Panel.add_child(btn_como_jogar)
 
-	var btn_config := _criar_botao_menu("Configurações", tex_config, 170.0, -130.0, 470.0, -30.0)
+	btn_config = _criar_botao_menu("Configurações", tex_config, 170.0, -130.0, 470.0, -30.0)
 	btn_config.pressed.connect(abrir_config)
 	$Panel.add_child(btn_config)
+
+
+func reorganizar_layout() -> void:
+	var vp: Vector2 = get_viewport_rect().size
+	var retrato: bool = Globais.eh_retrato()
+	var titulo := $Panel/Titulo as TextureRect
+	var btn_jogar := $Panel/Jogar as TextureButton
+	var btn_sair := $Panel/Sair as TextureButton
+	var mostrar_sair: bool = not Globais.eh_web()
+
+	if retrato:
+		var larg_titulo: float = minf(880.0, vp.x - 80.0)
+		var meia_larg_titulo: float = larg_titulo * 0.5
+		if is_instance_valid(titulo):
+			titulo.anchor_top = 0.28
+			titulo.anchor_bottom = 0.28
+			titulo.offset_left = -meia_larg_titulo
+			titulo.offset_top = -210.0
+			titulo.offset_right = meia_larg_titulo
+			titulo.offset_bottom = 210.0
+
+		if is_instance_valid(btn_jogar):
+			btn_jogar.anchor_top = 0.62
+			btn_jogar.anchor_bottom = 0.62
+			btn_jogar.offset_left = -230.0
+			btn_jogar.offset_top = -65.0
+			btn_jogar.offset_right = 230.0
+			btn_jogar.offset_bottom = 65.0
+
+		if is_instance_valid(btn_como_jogar):
+			btn_como_jogar.anchor_top = 0.75
+			btn_como_jogar.anchor_bottom = 0.75
+			btn_como_jogar.offset_left = -210.0
+			btn_como_jogar.offset_top = -55.0
+			btn_como_jogar.offset_right = 210.0
+			btn_como_jogar.offset_bottom = 55.0
+
+		if is_instance_valid(btn_config):
+			btn_config.anchor_top = 0.86
+			btn_config.anchor_bottom = 0.86
+			btn_config.offset_left = -210.0
+			btn_config.offset_top = -55.0
+			btn_config.offset_right = 210.0
+			btn_config.offset_bottom = 55.0
+
+		if is_instance_valid(btn_sair):
+			btn_sair.visible = mostrar_sair
+			btn_sair.anchor_top = 0.94
+			btn_sair.anchor_bottom = 0.94
+			btn_sair.offset_left = -180.0
+			btn_sair.offset_top = -45.0
+			btn_sair.offset_right = 180.0
+			btn_sair.offset_bottom = 45.0
+	else:
+		if is_instance_valid(titulo):
+			titulo.anchor_top = 0.43
+			titulo.anchor_bottom = 0.43
+			titulo.offset_left = -430.0
+			titulo.offset_top = -200.0
+			titulo.offset_right = 430.0
+			titulo.offset_bottom = 200.0
+
+		if is_instance_valid(btn_jogar):
+			btn_jogar.anchor_top = 0.9
+			btn_jogar.anchor_bottom = 0.9
+			btn_jogar.offset_left = -150.0
+			btn_jogar.offset_top = -130.0
+			btn_jogar.offset_right = 150.0
+			btn_jogar.offset_bottom = -30.0
+
+		if is_instance_valid(btn_como_jogar):
+			btn_como_jogar.anchor_top = 0.9
+			btn_como_jogar.anchor_bottom = 0.9
+			btn_como_jogar.offset_left = -470.0
+			btn_como_jogar.offset_top = -130.0
+			btn_como_jogar.offset_right = -170.0
+			btn_como_jogar.offset_bottom = -30.0
+
+		if is_instance_valid(btn_config):
+			btn_config.anchor_top = 0.9
+			btn_config.anchor_bottom = 0.9
+			btn_config.offset_left = 170.0
+			btn_config.offset_top = -130.0
+			btn_config.offset_right = 470.0
+			btn_config.offset_bottom = -30.0
+
+		if is_instance_valid(btn_sair):
+			btn_sair.visible = mostrar_sair
+			btn_sair.anchor_top = 0.9
+			btn_sair.anchor_bottom = 0.9
+			btn_sair.offset_left = -150.0
+			btn_sair.offset_top = -14.0
+			btn_sair.offset_right = 150.0
+			btn_sair.offset_bottom = 86.0
+
+	var larg_modal: float = minf(760.0, maxf(vp.x - 140.0, 320.0))
+	var alt_max_scroll: float = maxf(vp.y - 160.0, 260.0)
+	if is_instance_valid(corpo_como_jogar):
+		corpo_como_jogar.custom_minimum_size = Vector2(larg_modal, 0.0)
+	if is_instance_valid(scroll_como_jogar):
+		scroll_como_jogar.custom_minimum_size = Vector2(larg_modal + 12.0, minf(alt_max_scroll, 760.0 if not retrato else 1120.0))
+	if is_instance_valid(scroll_config):
+		var larg_config: float = minf(620.0, maxf(vp.x - 140.0, 320.0))
+		scroll_config.custom_minimum_size = Vector2(larg_config, minf(alt_max_scroll, 540.0 if not retrato else 720.0))
+	if is_instance_valid(painel_como_jogar):
+		painel_como_jogar.reset_size()
+	if is_instance_valid(painel_config):
+		painel_config.reset_size()
 
 
 func _criar_botao_menu(
@@ -127,12 +258,18 @@ func _criar_painel_modal() -> Dictionary:
 	painel.add_theme_stylebox_override("panel", estilo)
 	centro.add_child(painel)
 
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	painel.add_child(scroll)
+
 	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_theme_constant_override("separation", 16)
-	painel.add_child(vbox)
+	scroll.add_child(vbox)
 
 	add_child(overlay)
-	return {"overlay": overlay, "vbox": vbox}
+	return {"overlay": overlay, "painel": painel, "scroll": scroll, "vbox": vbox}
 
 
 func _criar_estilo_botao(cor_fundo: Color, cor_borda: Color) -> StyleBoxFlat:
@@ -151,6 +288,8 @@ func _criar_estilo_botao(cor_fundo: Color, cor_borda: Color) -> StyleBoxFlat:
 func criar_overlay_como_jogar() -> void:
 	var modal := _criar_painel_modal()
 	overlay_como_jogar = modal["overlay"]
+	painel_como_jogar = modal["painel"]
+	scroll_como_jogar = modal["scroll"]
 	var vbox: VBoxContainer = modal["vbox"]
 
 	var titulo := Label.new()
@@ -160,12 +299,12 @@ func criar_overlay_como_jogar() -> void:
 	titulo.add_theme_color_override("font_color", Color(0.95, 0.78, 0.3, 1.0))
 	vbox.add_child(titulo)
 
-	var corpo := Label.new()
-	corpo.custom_minimum_size = Vector2(760, 0)
-	corpo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	corpo.add_theme_font_size_override("font_size", 20)
-	corpo.add_theme_color_override("font_color", Color.WHITE)
-	corpo.text = (
+	corpo_como_jogar = Label.new()
+	corpo_como_jogar.custom_minimum_size = Vector2(760, 0)
+	corpo_como_jogar.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	corpo_como_jogar.add_theme_font_size_override("font_size", 20)
+	corpo_como_jogar.add_theme_color_override("font_color", Color.WHITE)
+	corpo_como_jogar.text = (
 		"• Objetivo: vença a partida chegando primeiro a 12 pontos (melhor de 3 vazas por mão).\n"
 		+ "• Ordem das cartas comuns: 3 > 2 > Ás > K > J > Q > 7 > 6 > 5 > 4.\n"
 		+ "• Truco: aumente a aposta para 3, 6, 9 ou 12 pontos. Quando o bot trucar, você pode ACEITAR, aumentar ou RECUSAR.\n"
@@ -177,7 +316,7 @@ func criar_overlay_como_jogar() -> void:
 		+ "• Poder 3 (Enfraquecer): diminui -1 no valor de uma carta do bot.\n"
 		+ "• Poder 4 (Espiar): revela uma carta virada do bot."
 	)
-	vbox.add_child(corpo)
+	vbox.add_child(corpo_como_jogar)
 
 	var img_manilhas := TextureRect.new()
 	img_manilhas.texture = load("res://sprites/GUI/manilhas.png")
@@ -207,6 +346,8 @@ func criar_overlay_como_jogar() -> void:
 func criar_overlay_config() -> void:
 	var modal := _criar_painel_modal()
 	overlay_config = modal["overlay"]
+	painel_config = modal["painel"]
+	scroll_config = modal["scroll"]
 	var vbox: VBoxContainer = modal["vbox"]
 
 	var titulo := Label.new()

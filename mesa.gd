@@ -20,6 +20,9 @@ var placar_player: Sprite2D
 var placar_bot: Sprite2D
 var painel_valor_mao: PanelContainer
 var label_valor_mao: Label
+var placa_manilhas: TextureRect
+var btn_manilhas_toggle: Button
+var overlay_manilhas_retrato: ColorRect
 var botao_pausa: Button
 var camada_pausa: CanvasLayer
 var slider_volume_pausa: HSlider
@@ -116,18 +119,31 @@ func _ready() -> void:
 	criar_status_label()
 	criar_menu_pausa()
 	criar_tela_fim_partida()
+	Globais.orientacao_mudou.connect(_on_orientacao_mudou)
+	reorganizar_layout()
 	atualizar_controles()
 	turno()
 
 
+func _on_orientacao_mudou(_retrato: bool) -> void:
+	reorganizar_layout()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if is_instance_valid(overlay_manilhas_retrato) and overlay_manilhas_retrato.visible:
+			Globais.tocar_sfx("menu_back")
+			overlay_manilhas_retrato.visible = false
+			get_viewport().set_input_as_handled()
+			return
 		if not fim_de_partida:
 			get_viewport().set_input_as_handled()
 			alternar_pausa(true)
 
 
 func _exit_tree() -> void:
+	if Globais.orientacao_mudou.is_connected(_on_orientacao_mudou):
+		Globais.orientacao_mudou.disconnect(_on_orientacao_mudou)
 	_resetar_tremor()
 	if get_tree() != null:
 		get_tree().paused = false
@@ -183,6 +199,91 @@ func criar_fundo() -> void:
 	camada.add_child(fundo)
 
 
+func _obter_layout() -> Dictionary:
+	var vp: Vector2 = get_viewport_rect().size
+	var retrato: bool = Globais.eh_retrato()
+	var cx: float = vp.x * 0.5
+	if retrato:
+		return {
+			"retrato": true,
+			"vp": vp,
+			"cx": cx,
+			"pos_baralho": Vector2(cx, vp.y * 0.44),
+			"escala_jogador": Vector2(0.66, 0.66),
+			"escala_bot": Vector2(0.58, 0.58),
+			"escala_mesa": Vector2(0.54, 0.54),
+			"pos_jogador_x_base": cx - 290.0,
+			"esp_mao": 290.0,
+			"y_jogador": vp.y * 0.72,
+			"pos_bot_x_base": cx - 280.0,
+			"esp_bot": 280.0,
+			"y_bot": vp.y * 0.23,
+			"mesa_x_base": cx - 310.0,
+			"mesa_esp": 310.0,
+			"mesa_dx": 28.0,
+			"y_mesa": vp.y * 0.45,
+			"wel_x_base": cx - 310.0,
+			"wel_esp": 310.0,
+			"y_wel": vp.y * 0.55,
+			"pos_truco": Vector2(cx - 270.0, vp.y - 255.0),
+			"size_truco": Vector2(230.0, 230.0),
+			"pos_poder": Vector2(cx + 55.0, vp.y - 240.0),
+			"size_poder": Vector2(200.0, 200.0),
+			"pos_prox": Vector2(cx - 80.0, vp.y * 0.57),
+			"size_prox": Vector2(160.0, 120.0),
+			"pos_placar": Vector2(vp.x - 230.0, 110.0),
+			"escala_placar": Vector2(1.35, 1.35),
+			"pos_valor_x": vp.x - 230.0,
+			"pos_valor_y": 188.0,
+			"pos_pausa": Vector2(28.0, 36.0),
+			"size_pausa": Vector2(170.0, 64.0),
+			"font_pausa": 26,
+			"pos_status": Vector2(32.0, 235.0),
+			"size_status": Vector2(maxf(vp.x - 64.0, 320.0), 96.0),
+			"font_status": 28,
+			"y_painel_decisao": vp.y * 0.34,
+		}
+	return {
+		"retrato": false,
+		"vp": vp,
+		"cx": cx,
+		"pos_baralho": Vector2(cx, 480.0),
+		"escala_jogador": Vector2(0.45, 0.45),
+		"escala_bot": Vector2(0.45, 0.45),
+		"escala_mesa": Vector2(0.45, 0.45),
+		"pos_jogador_x_base": cx - 185.0,
+		"esp_mao": 170.0,
+		"y_jogador": 850.0,
+		"pos_bot_x_base": cx - 185.0,
+		"esp_bot": 170.0,
+		"y_bot": 200.0,
+		"mesa_x_base": cx - 325.0,
+		"mesa_esp": 300.0,
+		"mesa_dx": 35.0,
+		"y_mesa": 525.0,
+		"wel_x_base": cx - 580.0,
+		"wel_esp": 290.0,
+		"y_wel": 690.0,
+		"pos_truco": Vector2(cx - 230.0, 912.0),
+		"size_truco": Vector2(220.0, 220.0),
+		"pos_poder": Vector2(cx + 5.0, 928.0),
+		"size_poder": Vector2(180.0, 180.0),
+		"pos_prox": Vector2(cx + 440.0, 480.0),
+		"size_prox": Vector2(128.0, 96.0),
+		"pos_placar": Vector2(345.0, 210.0),
+		"escala_placar": Vector2(2.0, 2.0),
+		"pos_valor_x": 345.0,
+		"pos_valor_y": 300.0,
+		"pos_pausa": Vector2(24.0, 24.0),
+		"size_pausa": Vector2(130.0, 46.0),
+		"font_pausa": 20,
+		"pos_status": Vector2(260.0, 22.0),
+		"size_status": Vector2(maxf(vp.x - 520.0, 400.0), 76.0),
+		"font_status": 24,
+		"y_painel_decisao": 330.0,
+	}
+
+
 func criar_guia_manilhas() -> void:
 	var camada := CanvasLayer.new()
 	camada.layer = 5
@@ -193,21 +294,97 @@ func criar_guia_manilhas() -> void:
 	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	camada.add_child(raiz)
 
-	var placa := TextureRect.new()
-	placa.texture = load("res://sprites/GUI/manilhas.png")
-	placa.anchor_left = 0.0
-	placa.anchor_top = 1.0
-	placa.anchor_right = 0.0
-	placa.anchor_bottom = 1.0
-	placa.offset_left = 24.0
-	placa.offset_top = -261.0
-	placa.offset_right = 399.0
-	placa.offset_bottom = -24.0
-	placa.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	placa.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	placa.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	placa.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	raiz.add_child(placa)
+	var tex_manilhas: Texture2D = load("res://sprites/GUI/manilhas.png")
+
+	placa_manilhas = TextureRect.new()
+	placa_manilhas.texture = tex_manilhas
+	placa_manilhas.anchor_left = 0.0
+	placa_manilhas.anchor_top = 1.0
+	placa_manilhas.anchor_right = 0.0
+	placa_manilhas.anchor_bottom = 1.0
+	placa_manilhas.offset_left = 24.0
+	placa_manilhas.offset_top = -261.0
+	placa_manilhas.offset_right = 399.0
+	placa_manilhas.offset_bottom = -24.0
+	placa_manilhas.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	placa_manilhas.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	placa_manilhas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	placa_manilhas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.add_child(placa_manilhas)
+
+	btn_manilhas_toggle = Button.new()
+	btn_manilhas_toggle.text = "MANILHAS"
+	btn_manilhas_toggle.position = Vector2(28.0, 114.0)
+	btn_manilhas_toggle.size = Vector2(170.0, 54.0)
+	btn_manilhas_toggle.visible = false
+	btn_manilhas_toggle.add_theme_font_size_override("font_size", 22)
+	btn_manilhas_toggle.add_theme_color_override("font_color", Color.WHITE)
+	btn_manilhas_toggle.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.12, 0.12, 0.16, 0.92), Color(0.95, 0.78, 0.3, 0.95)))
+	btn_manilhas_toggle.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.20, 0.20, 0.26, 0.95), Color(1.0, 0.85, 0.4, 1.0)))
+	btn_manilhas_toggle.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.08, 0.08, 0.12, 0.95), Color(0.95, 0.78, 0.3, 0.95)))
+	btn_manilhas_toggle.pressed.connect(func():
+		Globais.tocar_sfx("menu_select")
+		if is_instance_valid(overlay_manilhas_retrato):
+			overlay_manilhas_retrato.visible = not overlay_manilhas_retrato.visible
+	)
+	raiz.add_child(btn_manilhas_toggle)
+
+	overlay_manilhas_retrato = ColorRect.new()
+	overlay_manilhas_retrato.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay_manilhas_retrato.color = Color(0, 0, 0, 0.72)
+	overlay_manilhas_retrato.visible = false
+	overlay_manilhas_retrato.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay_manilhas_retrato.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed:
+			Globais.tocar_sfx("menu_back")
+			overlay_manilhas_retrato.visible = false
+	)
+	raiz.add_child(overlay_manilhas_retrato)
+
+	var centro := CenterContainer.new()
+	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay_manilhas_retrato.add_child(centro)
+
+	var painel := PanelContainer.new()
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = Color(0.08, 0.08, 0.1, 0.96)
+	estilo.border_color = Color(0.95, 0.78, 0.3, 0.95)
+	estilo.set_border_width_all(2)
+	estilo.set_corner_radius_all(12)
+	estilo.content_margin_left = 24.0
+	estilo.content_margin_right = 24.0
+	estilo.content_margin_top = 20.0
+	estilo.content_margin_bottom = 20.0
+	painel.add_theme_stylebox_override("panel", estilo)
+	centro.add_child(painel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 16)
+	painel.add_child(vbox)
+
+	var img := TextureRect.new()
+	img.texture = tex_manilhas
+	img.custom_minimum_size = Vector2(620, 392)
+	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	vbox.add_child(img)
+
+	var btn_fechar := Button.new()
+	btn_fechar.text = "FECHAR"
+	btn_fechar.custom_minimum_size = Vector2(240, 58)
+	btn_fechar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_fechar.add_theme_font_size_override("font_size", 24)
+	btn_fechar.add_theme_color_override("font_color", Color.WHITE)
+	btn_fechar.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.16, 0.16), Color(0.95, 0.35, 0.35)))
+	btn_fechar.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
+	btn_fechar.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
+	btn_fechar.pressed.connect(func():
+		Globais.tocar_sfx("menu_back")
+		overlay_manilhas_retrato.visible = false
+	)
+	vbox.add_child(btn_fechar)
 
 
 func criar_botao() -> void:
@@ -229,7 +406,7 @@ func criar_botao() -> void:
 	criar_painel_mao_de_onze()
 
 	posicionar_botoes()
-	get_viewport().size_changed.connect(posicionar_botoes)
+	get_viewport().size_changed.connect(reorganizar_layout)
 
 	BotaoTruco.pressed.connect(trucar)
 	BotaoPoder.pressed.connect(usar_poder)
@@ -342,18 +519,133 @@ func posicionar_botoes() -> void:
 	if not is_instance_valid(BotaoTruco) or not is_instance_valid(BotaoPoder):
 		return
 
-	var tamanho_viewport: Vector2 = get_viewport_rect().size
-	BotaoTruco.position = Vector2(730.0, 912.0)
-	BotaoPoder.position = Vector2(965.0, 928.0)
+	var layout: Dictionary = _obter_layout()
+	var tamanho_viewport: Vector2 = layout["vp"]
+	var retrato: bool = layout["retrato"]
+	var y_painel: float = layout["y_painel_decisao"]
+
+	BotaoTruco.position = layout["pos_truco"]
+	BotaoTruco.size = layout["size_truco"]
+	BotaoTruco.custom_minimum_size = layout["size_truco"]
+	BotaoPoder.position = layout["pos_poder"]
+	BotaoPoder.size = layout["size_poder"]
+	BotaoPoder.custom_minimum_size = layout["size_poder"]
+
+	var larg_btn_painel: float = minf(340.0, (tamanho_viewport.x - 140.0) * 0.5) if retrato else 240.0
+	var alt_btn_painel: float = 68.0 if retrato else 56.0
+	var font_btn_painel: int = 24
+	if is_instance_valid(botao_aceitar_truco):
+		botao_aceitar_truco.custom_minimum_size = Vector2(larg_btn_painel, alt_btn_painel)
+		botao_aceitar_truco.add_theme_font_size_override("font_size", font_btn_painel)
+	if is_instance_valid(botao_recusar_truco):
+		botao_recusar_truco.custom_minimum_size = Vector2(larg_btn_painel, alt_btn_painel)
+		botao_recusar_truco.add_theme_font_size_override("font_size", font_btn_painel)
+	var larg_btn_onze: float = minf(320.0, (tamanho_viewport.x - 140.0) * 0.5) if retrato else 220.0
+	if is_instance_valid(botao_jogar_onze):
+		botao_jogar_onze.custom_minimum_size = Vector2(larg_btn_onze, alt_btn_painel)
+		botao_jogar_onze.add_theme_font_size_override("font_size", font_btn_painel)
+	if is_instance_valid(botao_correr_onze):
+		botao_correr_onze.custom_minimum_size = Vector2(larg_btn_onze, alt_btn_painel)
+		botao_correr_onze.add_theme_font_size_override("font_size", font_btn_painel)
 
 	if is_instance_valid(painel_truco_bot):
 		painel_truco_bot.reset_size()
-		var largura_painel: float = painel_truco_bot.get_combined_minimum_size().x
-		painel_truco_bot.position = Vector2((tamanho_viewport.x - largura_painel) * 0.5, 330.0)
+		var tamanho_truco: Vector2 = painel_truco_bot.get_combined_minimum_size()
+		painel_truco_bot.size = tamanho_truco
+		painel_truco_bot.position = Vector2((tamanho_viewport.x - tamanho_truco.x) * 0.5, y_painel)
 	if is_instance_valid(painel_mao_de_onze):
 		painel_mao_de_onze.reset_size()
-		var largura_painel_onze: float = painel_mao_de_onze.get_combined_minimum_size().x
-		painel_mao_de_onze.position = Vector2((tamanho_viewport.x - largura_painel_onze) * 0.5, 330.0)
+		var tamanho_onze: Vector2 = painel_mao_de_onze.get_combined_minimum_size()
+		painel_mao_de_onze.size = tamanho_onze
+		painel_mao_de_onze.position = Vector2((tamanho_viewport.x - tamanho_onze.x) * 0.5, y_painel)
+
+
+func reorganizar_layout() -> void:
+	var layout: Dictionary = _obter_layout()
+	var retrato: bool = layout["retrato"]
+
+	posicionar_botoes()
+
+	if is_instance_valid(placar_sprite):
+		placar_sprite.position = layout["pos_placar"]
+		placar_sprite.scale = layout["escala_placar"]
+
+	if is_instance_valid(painel_valor_mao):
+		painel_valor_mao.reset_size()
+		var tam_val: Vector2 = painel_valor_mao.get_combined_minimum_size()
+		painel_valor_mao.size = tam_val
+		painel_valor_mao.position = Vector2(float(layout["pos_valor_x"]) - tam_val.x * 0.5, float(layout["pos_valor_y"]))
+
+	if is_instance_valid(botao_pausa):
+		botao_pausa.position = layout["pos_pausa"]
+		botao_pausa.size = layout["size_pausa"]
+		botao_pausa.add_theme_font_size_override("font_size", int(layout["font_pausa"]))
+
+	if is_instance_valid(status_label):
+		status_label.position = layout["pos_status"]
+		status_label.size = layout["size_status"]
+		status_label.add_theme_font_size_override("font_size", int(layout["font_status"]))
+
+	if is_instance_valid(botaoproxrodada):
+		botaoproxrodada.size = layout["size_prox"]
+		botaoproxrodada.position = layout["pos_prox"]
+
+	if is_instance_valid(placa_manilhas):
+		placa_manilhas.visible = not retrato
+	if is_instance_valid(btn_manilhas_toggle):
+		btn_manilhas_toggle.visible = retrato
+	if is_instance_valid(overlay_manilhas_retrato) and not retrato:
+		overlay_manilhas_retrato.visible = false
+
+	if is_instance_valid(container_rodada):
+		for filho in container_rodada.get_children():
+			if filho is Sprite2D and filho.has_meta("wel_vaza_idx"):
+				var idx_wel: int = int(filho.get_meta("wel_vaza_idx"))
+				if retrato:
+					filho.position = Vector2(float(layout["wel_x_base"]) + float(idx_wel) * float(layout["wel_esp"]), float(layout["y_wel"]))
+				else:
+					filho.position = Vector2(float(layout["wel_x_base"]) + float(idx_wel + 1) * float(layout["wel_esp"]), float(layout["y_wel"]))
+				continue
+
+			if not (filho is Area2D):
+				continue
+
+			var area := filho as Area2D
+			var sprite_filho := area.get_meta("sprite", null) as Sprite2D
+			var colisao_filho := area.get_meta("colisao", null) as CollisionShape2D
+
+			if area.get_meta("na_mesa", false):
+				var vaza_idx: int = int(area.get_meta("vaza_idx", 0))
+				var ordem_vaza: int = int(area.get_meta("ordem_vaza", 1))
+				var dx_mesa: float = 0.0 if ordem_vaza == 1 else float(layout["mesa_dx"])
+				var pos_mesa := Vector2(float(layout["mesa_x_base"]) + float(vaza_idx) * float(layout["mesa_esp"]) + dx_mesa, float(layout["y_mesa"]))
+				var esc_mesa: Vector2 = layout["escala_mesa"]
+				area.position = pos_mesa
+				area.scale = Vector2.ONE
+				if sprite_filho != null:
+					sprite_filho.scale = esc_mesa
+					if colisao_filho != null and colisao_filho.shape is RectangleShape2D and sprite_filho.texture != null:
+						(colisao_filho.shape as RectangleShape2D).size = sprite_filho.texture.get_size() * esc_mesa
+			elif area.has_meta("slot_idx"):
+				var slot_idx: int = int(area.get_meta("slot_idx", 0))
+				var eh_bot: bool = bool(area.get_meta("eh_bot", false))
+				var pos_alvo: Vector2
+				var esc_alvo: Vector2
+				if eh_bot:
+					pos_alvo = Vector2(float(layout["pos_bot_x_base"]) + float(slot_idx) * float(layout["esp_bot"]), float(layout["y_bot"]))
+					esc_alvo = layout["escala_bot"]
+				else:
+					pos_alvo = Vector2(float(layout["pos_jogador_x_base"]) + float(slot_idx) * float(layout["esp_mao"]), float(layout["y_jogador"]))
+					esc_alvo = layout["escala_jogador"]
+					area.set_meta("y_base", pos_alvo.y)
+				area.set_meta("pos_destino", pos_alvo)
+				if not animando_distribuicao:
+					area.position = pos_alvo
+					area.scale = Vector2.ONE
+				if sprite_filho != null:
+					sprite_filho.scale = esc_alvo
+					if colisao_filho != null and colisao_filho.shape is RectangleShape2D and sprite_filho.texture != null:
+						(colisao_filho.shape as RectangleShape2D).size = sprite_filho.texture.get_size() * esc_alvo
 
 
 func obter_nome_nivel_truco(nivel: int) -> String:
@@ -409,7 +701,8 @@ func atualizar_painel_truco_bot() -> void:
 	painel_truco_bot.reset_size()
 	var tamanho: Vector2 = painel_truco_bot.get_combined_minimum_size()
 	painel_truco_bot.size = tamanho
-	painel_truco_bot.position = Vector2((get_viewport_rect().size.x - tamanho.x) * 0.5, 330.0)
+	var layout_t: Dictionary = _obter_layout()
+	painel_truco_bot.position = Vector2((get_viewport_rect().size.x - tamanho.x) * 0.5, float(layout_t["y_painel_decisao"]))
 
 
 func atualizar_painel_mao_de_onze() -> void:
@@ -423,7 +716,8 @@ func atualizar_painel_mao_de_onze() -> void:
 	painel_mao_de_onze.reset_size()
 	var tamanho: Vector2 = painel_mao_de_onze.get_combined_minimum_size()
 	painel_mao_de_onze.size = tamanho
-	painel_mao_de_onze.position = Vector2((get_viewport_rect().size.x - tamanho.x) * 0.5, 330.0)
+	var layout_o: Dictionary = _obter_layout()
+	painel_mao_de_onze.position = Vector2((get_viewport_rect().size.x - tamanho.x) * 0.5, float(layout_o["y_painel_decisao"]))
 
 
 func _centralizar_textura(textura: Texture2D) -> Texture2D:
@@ -591,7 +885,8 @@ func atualizar_valor_mao() -> void:
 	painel_valor_mao.reset_size()
 	var tamanho: Vector2 = painel_valor_mao.get_combined_minimum_size()
 	painel_valor_mao.size = tamanho
-	painel_valor_mao.position = Vector2(345.0 - tamanho.x * 0.5, 300.0)
+	var layout_v: Dictionary = _obter_layout()
+	painel_valor_mao.position = Vector2(float(layout_v["pos_valor_x"]) - tamanho.x * 0.5, float(layout_v["pos_valor_y"]))
 
 
 func criar_menu_pausa() -> void:
@@ -969,6 +1264,11 @@ func turno() -> void:
 	jogador_comecou_vaza = jogador_comeca_mao
 	vez_do_jogador = jogador_comeca_mao
 
+	var layout: Dictionary = _obter_layout()
+	var pos_baralho: Vector2 = layout["pos_baralho"]
+	var escala_jogador: Vector2 = layout["escala_jogador"]
+	var escala_bot: Vector2 = layout["escala_bot"]
+
 	var tex_verso: Texture2D = load("res://sprites/cartas/Verso.png")
 	var areas_jogador: Array[Area2D] = []
 
@@ -981,7 +1281,7 @@ func turno() -> void:
 		area.visible = false
 
 		var sprite := Sprite2D.new()
-		sprite.scale = Vector2(0.45, 0.45)
+		sprite.scale = escala_jogador
 		sprite.texture = tex_verso
 		area.add_child(sprite)
 
@@ -991,12 +1291,17 @@ func turno() -> void:
 		colisao.shape = forma
 		area.add_child(colisao)
 
-		area.position = POSICAO_BARALHO
-		area.set_meta("pos_destino", Vector2(775 + i * 170, 850))
+		var pos_destino_p := Vector2(float(layout["pos_jogador_x_base"]) + float(i) * float(layout["esp_mao"]), float(layout["y_jogador"]))
+		area.position = pos_baralho
+		area.set_meta("slot_idx", i)
+		area.set_meta("eh_bot", false)
+		area.set_meta("na_mesa", false)
+		area.set_meta("pos_destino", pos_destino_p)
 		area.set_meta("na_mao", true)
-		area.set_meta("y_base", 850.0)
+		area.set_meta("y_base", pos_destino_p.y)
 		area.set_meta("carta", carta)
 		area.set_meta("sprite", sprite)
+		area.set_meta("colisao", colisao)
 		area.input_event.connect(carta_clicada.bind(area))
 		area.mouse_entered.connect(_on_carta_jogador_hover.bind(area, true))
 		area.mouse_exited.connect(_on_carta_jogador_hover.bind(area, false))
@@ -1012,7 +1317,7 @@ func turno() -> void:
 		area2.visible = false
 
 		var sprite2 := Sprite2D.new()
-		sprite2.scale = Vector2(0.45, 0.45)
+		sprite2.scale = escala_bot
 		sprite2.texture = tex_verso
 		area2.add_child(sprite2)
 
@@ -1022,11 +1327,16 @@ func turno() -> void:
 		colisao2.shape = forma2
 		area2.add_child(colisao2)
 
-		area2.set_meta("pos_destino", Vector2(775 + j * 170, 200))
+		var pos_destino_b := Vector2(float(layout["pos_bot_x_base"]) + float(j) * float(layout["esp_bot"]), float(layout["y_bot"]))
+		area2.set_meta("slot_idx", j)
+		area2.set_meta("eh_bot", true)
+		area2.set_meta("na_mesa", false)
+		area2.set_meta("pos_destino", pos_destino_b)
 		area2.set_meta("carta", carta2)
 		area2.set_meta("sprite", sprite2)
+		area2.set_meta("colisao", colisao2)
 		area2.input_event.connect(bot_carta_clicada.bind(area2))
-		area2.position = POSICAO_BARALHO
+		area2.position = pos_baralho
 		container_rodada.add_child(area2)
 
 		areas_bot.append(area2)
@@ -1068,13 +1378,17 @@ func turno() -> void:
 
 func animar_distribuicao_baralho(areas_jogador: Array[Area2D], areas_bot_mao: Array[Area2D], id_atual: int) -> void:
 	const QTD_CARTAS_MONTE := 8
-	const ESCALA_CARTA := Vector2(0.45, 0.45)
-	const ESCALA_ENTRADA := Vector2(0.25, 0.25)
 	const OFFSET_ENTRADA := Vector2(0.0, -35.0)
+
+	var layout_d: Dictionary = _obter_layout()
+	var pos_baralho: Vector2 = layout_d["pos_baralho"]
+	var escala_carta: Vector2 = layout_d["escala_mesa"]
+	var escala_jogador: Vector2 = layout_d["escala_jogador"]
+	var escala_entrada: Vector2 = escala_carta * 0.56
 
 	var tex_verso: Texture2D = load("res://sprites/cartas/Verso.png")
 	var monte_baralho := Node2D.new()
-	monte_baralho.position = POSICAO_BARALHO
+	monte_baralho.position = pos_baralho
 	monte_baralho.z_index = 10
 	container_rodada.add_child(monte_baralho)
 
@@ -1085,7 +1399,7 @@ func animar_distribuicao_baralho(areas_jogador: Array[Area2D], areas_bot_mao: Ar
 		var carta_monte := Sprite2D.new()
 		carta_monte.texture = tex_verso
 		carta_monte.position = pos_pilha + OFFSET_ENTRADA
-		carta_monte.scale = ESCALA_ENTRADA
+		carta_monte.scale = escala_entrada
 		carta_monte.modulate.a = 0.0
 		monte_baralho.add_child(carta_monte)
 		cartas_monte.append(carta_monte)
@@ -1098,14 +1412,14 @@ func animar_distribuicao_baralho(areas_jogador: Array[Area2D], areas_bot_mao: Ar
 		var pos_pilha: Vector2 = posicoes_pilha[k]
 		var atraso: float = float(k) * 0.03
 		tween_entrada.tween_property(carta_monte, "position", pos_pilha, 0.22).set_delay(atraso).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tween_entrada.tween_property(carta_monte, "scale", ESCALA_CARTA, 0.22).set_delay(atraso).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween_entrada.tween_property(carta_monte, "scale", escala_carta, 0.22).set_delay(atraso).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tween_entrada.tween_property(carta_monte, "modulate:a", 1.0, 0.16).set_delay(atraso)
 
 	await tween_entrada.finished
 	if not is_inside_tree() or rodfim or id_atual != rodada_id:
 		return
 
-	var topo_monte: Vector2 = POSICAO_BARALHO + posicoes_pilha[QTD_CARTAS_MONTE - 1]
+	var topo_monte: Vector2 = pos_baralho + posicoes_pilha[QTD_CARTAS_MONTE - 1]
 	var envios: Array[Dictionary] = []
 	for i in range(3):
 		if i < areas_bot_mao.size():
@@ -1148,7 +1462,7 @@ func animar_distribuicao_baralho(areas_jogador: Array[Area2D], areas_bot_mao: Ar
 					if is_instance_valid(sprite_carta):
 						sprite_carta.texture = tex_frente
 				)
-				tween_carta.tween_property(sprite_carta, "scale:x", ESCALA_CARTA.x, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+				tween_carta.tween_property(sprite_carta, "scale:x", escala_jogador.x, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 		ultimo_tween = tween_carta
 
@@ -1167,7 +1481,7 @@ func animar_distribuicao_baralho(areas_jogador: Array[Area2D], areas_bot_mao: Ar
 		var pos_pilha: Vector2 = posicoes_pilha[k]
 		var atraso: float = float(ordem) * 0.025
 		tween_saida.tween_property(carta_monte, "position", pos_pilha + OFFSET_ENTRADA, 0.20).set_delay(atraso).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-		tween_saida.tween_property(carta_monte, "scale", ESCALA_ENTRADA, 0.20).set_delay(atraso).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tween_saida.tween_property(carta_monte, "scale", escala_entrada, 0.20).set_delay(atraso).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		tween_saida.tween_property(carta_monte, "modulate:a", 0.0, 0.16).set_delay(atraso)
 
 	await tween_saida.finished
@@ -1176,8 +1490,9 @@ func animar_distribuicao_baralho(areas_jogador: Array[Area2D], areas_bot_mao: Ar
 
 
 func obter_posicao_carta_mesa(ordem_na_vaza: int) -> Vector2:
-	var deslocamento_x: float = 0.0 if ordem_na_vaza == 1 else 35.0
-	return Vector2(635.0 + float(vaza_atual) * 300.0 + deslocamento_x, 525.0)
+	var layout: Dictionary = _obter_layout()
+	var deslocamento_x: float = 0.0 if ordem_na_vaza == 1 else float(layout["mesa_dx"])
+	return Vector2(float(layout["mesa_x_base"]) + float(vaza_atual) * float(layout["mesa_esp"]) + deslocamento_x, float(layout["y_mesa"]))
 
 
 func agendar_jogada_bot(atraso: float = 0.9, permitir_truco: bool = true) -> void:
@@ -1209,7 +1524,12 @@ func checar() -> int:
 		E += 1
 		wel_sprite.texture = load("res://sprites/PlaceHolders/Emp.png")
 
-	wel_sprite.position = Vector2(380 + (vaza_atual + 1) * 290, 690)
+	var layout_w: Dictionary = _obter_layout()
+	if layout_w["retrato"]:
+		wel_sprite.position = Vector2(float(layout_w["wel_x_base"]) + float(vaza_atual) * float(layout_w["wel_esp"]), float(layout_w["y_wel"]))
+	else:
+		wel_sprite.position = Vector2(float(layout_w["wel_x_base"]) + float(vaza_atual + 1) * float(layout_w["wel_esp"]), float(layout_w["y_wel"]))
+	wel_sprite.set_meta("wel_vaza_idx", vaza_atual)
 
 	if vaza_atual == 0 and primeiramao == 0:
 		if W > 0:
@@ -1363,8 +1683,9 @@ func cabo() -> void:
 	botaoproxrodada.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	botaoproxrodada.ignore_texture_size = true
 	botaoproxrodada.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	botaoproxrodada.size = Vector2(128, 96)
-	botaoproxrodada.position = Vector2(1400, 480)
+	var layout_p: Dictionary = _obter_layout()
+	botaoproxrodada.size = layout_p["size_prox"]
+	botaoproxrodada.position = layout_p["pos_prox"]
 	botaoproxrodada.tooltip_text = "Próxima rodada"
 	botaoproxrodada.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	botaoproxrodada.mouse_entered.connect(func():
@@ -1531,6 +1852,9 @@ func carta_clicada(
 		status_label.text = "Você aceitou! Rodada vale %d pontos." % ponto
 
 	area.set_meta("na_mao", false)
+	area.set_meta("na_mesa", true)
+	area.set_meta("vaza_idx", vaza_atual)
+	area.set_meta("ordem_vaza", cartas_na_vaza + 1)
 	area.input_pickable = false
 	if mao_de_ferro:
 		var sprite_jogada = area.get_meta("sprite") as Sprite2D
@@ -1563,6 +1887,8 @@ func carta_clicada(
 
 
 func _on_carta_jogador_hover(area: Area2D, entrou: bool) -> void:
+	if Globais.eh_dispositivo_touch():
+		return
 	if not is_instance_valid(area) or not area.get_meta("na_mao", false):
 		return
 	if entrou and (rodfim or fim_de_partida or menu_pausa_aberto or animando_distribuicao or animando_poder or animando_jogada):
@@ -1599,6 +1925,11 @@ func animar_carta_para_mesa(area: Area2D, destino: Vector2, _id_atual: int) -> v
 
 	var tween: Tween = area.create_tween()
 	tween.tween_property(area, "position", destino, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	var sprite_area := area.get_meta("sprite", null) as Sprite2D
+	var esc_mesa: Vector2 = _obter_layout()["escala_mesa"]
+	if sprite_area != null:
+		tween.parallel().tween_property(sprite_area, "scale", esc_mesa, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	var tween_escala: Tween = area.create_tween()
 	tween_escala.tween_property(area, "scale", Vector2(1.08, 1.08), 0.10).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -1639,6 +1970,9 @@ func BotTurno(permitir_truco: bool = true) -> void:
 	var carta: Carta = cartas_bot[idx]
 	var area2: Area2D = areas_bot[idx]
 	var sprite2: Sprite2D = sprites_bot[idx]
+	area2.set_meta("na_mesa", true)
+	area2.set_meta("vaza_idx", vaza_atual)
+	area2.set_meta("ordem_vaza", cartas_na_vaza + 1)
 	area2.input_pickable = false
 	valor2 = carta.valor
 	bot_ai.registrar_carta_bot(carta.valor)

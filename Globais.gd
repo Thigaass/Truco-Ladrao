@@ -1,5 +1,7 @@
 extends Node
 
+signal orientacao_mudou(retrato: bool)
+
 # Cartas e mãos
 var baralho: Array[Carta] = []
 var maoP: Array[Carta] = []
@@ -7,6 +9,7 @@ var maoO: Array[Carta] = []
 
 # Estado da partida
 var jogador_comeca_proxima_partida: bool = true
+var _ultimo_retrato: int = -1
 
 # Configurações de áudio e vídeo
 var volume_musica: float = 0.5
@@ -98,6 +101,9 @@ func _ready() -> void:
 		if not streams.is_empty():
 			_sfx_cache[chave] = streams
 
+	get_viewport().size_changed.connect(atualizar_escala_viewport)
+	atualizar_escala_viewport()
+
 
 func tocar_sfx(nome: String, variacao_pitch: float = 0.0, volume_offset_db: float = 0.0, inicio_seg: float = -1.0) -> AudioStreamPlayer:
 	if sfx_mutado or volume_sfx <= 0.001 or _sfx_players.is_empty():
@@ -149,6 +155,34 @@ func esta_em_tela_cheia() -> bool:
 
 func alternar_tela_cheia(ativar: bool) -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if ativar else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func eh_web() -> bool:
+	return OS.has_feature("web")
+
+
+func eh_dispositivo_touch() -> bool:
+	return DisplayServer.is_touchscreen_available()
+
+
+func eh_retrato() -> bool:
+	var tamanho: Vector2i = DisplayServer.window_get_size()
+	if tamanho.x <= 0 or tamanho.y <= 0:
+		if get_tree() != null and get_tree().root != null:
+			tamanho = get_tree().root.size
+	return tamanho.y > tamanho.x
+
+
+func atualizar_escala_viewport() -> void:
+	if get_tree() == null or get_tree().root == null:
+		return
+	var retrato: bool = eh_retrato()
+	var codigo: int = 1 if retrato else 0
+	if codigo == _ultimo_retrato:
+		return
+	_ultimo_retrato = codigo
+	get_tree().root.content_scale_size = Vector2i(1080, 1920) if retrato else Vector2i(1920, 1080)
+	orientacao_mudou.emit.call_deferred(retrato)
 
 
 func _criar_textura_switch(ligado: bool) -> ImageTexture:
