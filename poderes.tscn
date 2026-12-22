@@ -24,8 +24,10 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+texture_filter = 1
 texture = ExtResource("4_cenario")
 expand_mode = 1
+stretch_mode = 6
 
 [node name="Panel" type="Panel" parent="." unique_id=1565684959]
 self_modulate = Color(1, 1, 1, 0)

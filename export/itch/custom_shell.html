@@ -13,6 +13,7 @@
 			--bg-card-inner: #0d0d12;
 			--gold: #f2c74d;
 			--gold-dim: rgba(242, 199, 77, 0.35);
+			--gold-soft: rgba(242, 199, 77, 0.22);
 			--gold-glow: rgba(242, 199, 77, 0.18);
 			--text-primary: #f5f2e8;
 			--text-muted: #9e9aa8;
@@ -27,6 +28,8 @@
 
 		html,
 		body {
+			position: fixed;
+			inset: 0;
 			width: 100%;
 			height: 100%;
 			height: 100dvh;
@@ -44,6 +47,8 @@
 		}
 
 		#canvas {
+			position: fixed;
+			inset: 0;
 			display: block;
 			width: 100%;
 			height: 100%;
@@ -80,12 +85,14 @@
 		}
 
 		.card-panel {
-			position: relative;
+			display: flex;
+			flex-direction: column;
+			gap: 18px;
 			width: 100%;
 			max-width: 440px;
 			max-height: 100%;
 			overflow-y: auto;
-			padding: 28px 26px 24px;
+			padding: 16px 18px 14px;
 			border-radius: 14px;
 			border: 2px solid var(--gold);
 			background: linear-gradient(180deg, rgba(24, 24, 32, 0.98) 0%, rgba(13, 13, 18, 0.98) 100%);
@@ -96,48 +103,89 @@
 			text-align: center;
 		}
 
-		.corner-suit {
-			position: absolute;
-			font-size: 16px;
-			line-height: 1;
-			opacity: 0.72;
-		}
-
-		.corner-suit.tl { top: 12px; left: 14px; color: var(--suit-light); }
-		.corner-suit.tr { top: 12px; right: 14px; color: var(--suit-red); }
-		.corner-suit.bl { bottom: 12px; left: 14px; color: var(--suit-red); }
-		.corner-suit.br { bottom: 12px; right: 14px; color: var(--suit-light); }
-
-		.suit-row {
+		.card-header-bar,
+		.card-footer-bar {
 			display: flex;
-			justify-content: center;
-			gap: 14px;
-			margin-bottom: 10px;
-			font-size: 18px;
-			letter-spacing: 0.05em;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			width: 100%;
+			flex-shrink: 0;
 		}
 
-		.suit-row .red {
+		.suit-icon {
+			display: inline-block;
+			flex-shrink: 0;
+			width: 16px;
+			height: 16px;
+			fill: currentColor;
+		}
+
+		.suit-icon.corner {
+			opacity: 0.78;
+		}
+
+		.suit-icon.red {
 			color: var(--suit-red);
 		}
 
-		.suit-row .light {
+		.suit-icon.light {
 			color: var(--suit-light);
 		}
 
+		.header-center {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 10px;
+			flex: 1;
+			min-width: 0;
+		}
+
+		.hairline {
+			flex: 1;
+			height: 1px;
+			max-width: 64px;
+			background: linear-gradient(90deg, transparent, var(--gold-soft), transparent);
+		}
+
+		.suit-row {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 10px;
+			flex-shrink: 0;
+		}
+
+		.suit-row .suit-icon {
+			width: 15px;
+			height: 15px;
+		}
+
+		.card-body {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			padding: 2px 8px;
+			width: 100%;
+		}
+
 		.game-title {
-			margin: 0 0 6px;
-			font-size: clamp(20px, 5vw, 28px);
+			margin: 0 0 8px;
+			font-size: clamp(22px, 6vw, 30px);
 			font-weight: 700;
-			letter-spacing: 0.06em;
+			line-height: 1.15;
+			letter-spacing: 0.05em;
 			color: var(--gold);
 			text-transform: uppercase;
 			text-shadow: 0 2px 12px var(--gold-glow);
+			word-break: break-word;
 		}
 
 		.status-subtitle {
 			margin: 0 0 20px;
 			font-size: 12px;
+			line-height: 1.4;
 			letter-spacing: 0.08em;
 			text-transform: uppercase;
 			color: var(--text-muted);
@@ -181,19 +229,30 @@
 			display: flex;
 			justify-content: space-between;
 			align-items: center;
+			gap: 12px;
 			margin-top: 10px;
 			font-size: 12px;
 			color: var(--text-muted);
 		}
 
+		#status-detail {
+			text-align: left;
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
 		#status-percent {
 			color: var(--gold);
 			font-weight: 700;
+			flex-shrink: 0;
 		}
 
 		#status-notice {
 			display: none;
-			margin-top: 16px;
+			width: 100%;
+			margin-top: 14px;
 			padding: 12px 14px;
 			border-radius: 8px;
 			border: 1px solid rgba(224, 82, 82, 0.65);
@@ -210,6 +269,20 @@
 			display: block;
 		}
 
+		.card-footer-bar {
+			margin-top: 2px;
+			padding-top: 10px;
+			border-top: 1px solid rgba(242, 199, 77, 0.12);
+		}
+
+		.footer-caption {
+			font-size: 10px;
+			letter-spacing: 0.1em;
+			text-transform: uppercase;
+			color: rgba(158, 154, 168, 0.78);
+			white-space: nowrap;
+		}
+
 		#fullscreen-btn {
 			position: fixed;
 			right: max(12px, env(safe-area-inset-right));
@@ -218,16 +291,20 @@
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			width: 38px;
-			height: 38px;
+			width: 40px;
+			height: 40px;
 			padding: 0;
 			border: 1px solid var(--gold-dim);
-			border-radius: 8px;
+			border-radius: 10px;
 			background-color: rgba(20, 20, 26, 0.72);
 			color: var(--gold);
 			cursor: pointer;
-			opacity: 0.65;
+			opacity: 0.55;
 			transition: opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
+		}
+
+		body.is-loading #fullscreen-btn {
+			display: none;
 		}
 
 		#fullscreen-btn:hover,
@@ -256,37 +333,59 @@
 			display: none;
 		}
 
+		@media (pointer: coarse), (max-width: 600px) {
+			#fullscreen-btn {
+				width: 44px;
+				height: 44px;
+			}
+		}
+
 		@media (max-width: 480px) {
 			.card-panel {
-				padding: 22px 18px 18px;
+				gap: 14px;
+				padding: 14px 14px 12px;
 				border-radius: 12px;
 			}
 
+			.card-body {
+				padding: 0 4px;
+			}
+
 			.suit-row {
-				gap: 10px;
-				font-size: 16px;
-				margin-bottom: 8px;
+				gap: 8px;
+			}
+
+			.suit-row .suit-icon {
+				width: 14px;
+				height: 14px;
 			}
 
 			.status-subtitle {
 				margin-bottom: 16px;
 				font-size: 11px;
 			}
+
+			.progress-meta {
+				margin-top: 8px;
+				font-size: 11px;
+			}
 		}
 
 		@media (orientation: landscape) and (max-height: 500px) {
 			.card-panel {
-				max-width: 420px;
-				padding: 16px 22px 14px;
+				max-width: 430px;
+				gap: 10px;
+				padding: 12px 16px 10px;
 			}
 
-			.corner-suit {
-				font-size: 13px;
+			.suit-icon {
+				width: 14px;
+				height: 14px;
 			}
 
-			.suit-row {
-				margin-bottom: 6px;
-				font-size: 14px;
+			.suit-row .suit-icon {
+				width: 13px;
+				height: 13px;
 			}
 
 			.game-title {
@@ -305,44 +404,76 @@
 
 			.progress-meta {
 				margin-top: 8px;
+				font-size: 11px;
+			}
+
+			.card-footer-bar {
+				padding-top: 8px;
 			}
 		}
 	</style>
 	$GODOT_HEAD_INCLUDE
 </head>
-<body>
+<body class="is-loading">
 	<canvas id="canvas" tabindex="0">
 		Seu navegador não oferece suporte a HTML5 Canvas.
 	</canvas>
 
 	<div id="status-overlay" role="status" aria-live="polite">
 		<div class="card-panel">
-			<span class="corner-suit tl" aria-hidden="true">&#9827;</span>
-			<span class="corner-suit tr" aria-hidden="true">&#9829;</span>
-			<span class="corner-suit bl" aria-hidden="true">&#9830;</span>
-			<span class="corner-suit br" aria-hidden="true">&#9824;</span>
-
-			<div class="suit-row" aria-hidden="true">
-				<span class="light">&#9827;</span>
-				<span class="red">&#9829;</span>
-				<span class="light">&#9824;</span>
-				<span class="red">&#9830;</span>
+			<div class="card-header-bar" aria-hidden="true">
+				<svg class="suit-icon corner light" viewBox="0 0 24 24">
+					<path d="M12 2.5a4 4 0 0 0-3.2 6.4 3.8 3.8 0 1 0 1.4 6.9c-.4 1.8-1.4 3.3-2.9 4.2h9.4c-1.5-.9-2.5-2.4-2.9-4.2a3.8 3.8 0 1 0 1.4-6.9A4 4 0 0 0 12 2.5z"/>
+				</svg>
+				<div class="header-center">
+					<span class="hairline"></span>
+					<div class="suit-row">
+						<svg class="suit-icon light" viewBox="0 0 24 24">
+							<path d="M12 2.5a4 4 0 0 0-3.2 6.4 3.8 3.8 0 1 0 1.4 6.9c-.4 1.8-1.4 3.3-2.9 4.2h9.4c-1.5-.9-2.5-2.4-2.9-4.2a3.8 3.8 0 1 0 1.4-6.9A4 4 0 0 0 12 2.5z"/>
+						</svg>
+						<svg class="suit-icon red" viewBox="0 0 24 24">
+							<path d="M12 21.2s-7.8-4.7-9.6-9.5C.9 7.8 3.3 4 7.2 4c2.1 0 3.7 1.1 4.8 2.8C13.1 5.1 14.7 4 16.8 4c3.9 0 6.3 3.8 4.8 7.7-1.8 4.8-9.6 9.5-9.6 9.5z"/>
+						</svg>
+						<svg class="suit-icon light" viewBox="0 0 24 24">
+							<path d="M12 2.2C9.5 6.4 3.8 10.1 3.8 14.1a4.4 4.4 0 0 0 6.8 3.6c-.4 1.3-1.2 2.4-2.3 3.3h7.4c-1.1-.9-1.9-2-2.3-3.3a4.4 4.4 0 0 0 6.8-3.6c0-4-5.7-7.7-8.2-11.9z"/>
+						</svg>
+						<svg class="suit-icon red" viewBox="0 0 24 24">
+							<path d="M12 2l7.5 10L12 22 4.5 12 12 2z"/>
+						</svg>
+					</div>
+					<span class="hairline"></span>
+				</div>
+				<svg class="suit-icon corner red" viewBox="0 0 24 24">
+					<path d="M12 21.2s-7.8-4.7-9.6-9.5C.9 7.8 3.3 4 7.2 4c2.1 0 3.7 1.1 4.8 2.8C13.1 5.1 14.7 4 16.8 4c3.9 0 6.3 3.8 4.8 7.7-1.8 4.8-9.6 9.5-9.6 9.5z"/>
+				</svg>
 			</div>
 
-			<h1 class="game-title">$GODOT_PROJECT_NAME</h1>
-			<p class="status-subtitle" id="status-label">Embaralhando as cartas...</p>
+			<div class="card-body">
+				<h1 class="game-title" id="game-title">$GODOT_PROJECT_NAME</h1>
+				<p class="status-subtitle" id="status-label">Embaralhando as cartas...</p>
 
-			<div id="progress-wrap">
-				<div class="progress-track indeterminate" id="progress-track">
-					<div id="progress-fill"></div>
+				<div id="progress-wrap">
+					<div class="progress-track indeterminate" id="progress-track">
+						<div id="progress-fill"></div>
+					</div>
+					<div class="progress-meta">
+						<span id="status-detail">Carregando</span>
+						<span id="status-percent">--</span>
+					</div>
 				</div>
-				<div class="progress-meta">
-					<span id="status-detail">Carregando</span>
-					<span id="status-percent">--</span>
-				</div>
+
+				<div id="status-notice" role="alert"></div>
 			</div>
 
-			<div id="status-notice" role="alert"></div>
+			<div class="card-footer-bar" aria-hidden="true">
+				<svg class="suit-icon corner red" viewBox="0 0 24 24">
+					<path d="M12 2l7.5 10L12 22 4.5 12 12 2z"/>
+				</svg>
+				<span class="footer-caption">1v1 &bull; Truco &amp; Poderes</span>
+				<svg class="suit-icon corner light" viewBox="0 0 24 24">
+					<path d="M12 2.2C9.5 6.4 3.8 10.1 3.8 14.1a4.4 4.4 0 0 0 6.8 3.6c-.4 1.3-1.2 2.4-2.3 3.3h7.4c-1.1-.9-1.9-2-2.3-3.3a4.4 4.4 0 0 0 6.8-3.6c0-4-5.7-7.7-8.2-11.9z"/>
+				</svg>
+			</div>
 		</div>
 	</div>
 
@@ -359,6 +490,7 @@
 			const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 
 			const canvas = document.getElementById('canvas');
+			const gameTitle = document.getElementById('game-title');
 			const statusOverlay = document.getElementById('status-overlay');
 			const statusLabel = document.getElementById('status-label');
 			const statusDetail = document.getElementById('status-detail');
@@ -369,8 +501,14 @@
 			const statusNotice = document.getElementById('status-notice');
 			const fullscreenBtn = document.getElementById('fullscreen-btn');
 
+			if (gameTitle && gameTitle.textContent.trim() === 'TrucoLadrao!') {
+				gameTitle.textContent = 'Truco Ladrão!';
+				document.title = 'Truco Ladrão!';
+			}
+
 			let gameStarted = false;
-			let resizeTimer = null;
+			let resizeTimerFast = null;
+			let resizeTimerSlow = null;
 
 			function focusCanvas() {
 				if (canvas && typeof canvas.focus === 'function') {
@@ -379,13 +517,20 @@
 			}
 
 			function scheduleGodotResize() {
-				if (resizeTimer !== null) {
-					window.clearTimeout(resizeTimer);
+				if (resizeTimerFast !== null) {
+					window.clearTimeout(resizeTimerFast);
 				}
-				resizeTimer = window.setTimeout(function () {
-					resizeTimer = null;
+				if (resizeTimerSlow !== null) {
+					window.clearTimeout(resizeTimerSlow);
+				}
+				resizeTimerFast = window.setTimeout(function () {
+					resizeTimerFast = null;
 					window.dispatchEvent(new Event('resize'));
 				}, 120);
+				resizeTimerSlow = window.setTimeout(function () {
+					resizeTimerSlow = null;
+					window.dispatchEvent(new Event('resize'));
+				}, 350);
 			}
 
 			// itch.io iframe ergonomics: prevent scroll hijacking and context menu on game canvas.
@@ -438,6 +583,7 @@
 						}
 					}
 					focusCanvas();
+					scheduleGodotResize();
 				});
 			}
 
@@ -447,6 +593,7 @@
 				statusNotice.textContent = message;
 				statusNotice.classList.add('visible');
 				statusOverlay.classList.remove('hidden');
+				document.body.classList.add('is-loading');
 			}
 
 			function hideOverlay() {
@@ -454,6 +601,7 @@
 					return;
 				}
 				gameStarted = true;
+				document.body.classList.remove('is-loading');
 				statusOverlay.classList.add('hidden');
 				focusCanvas();
 				scheduleGodotResize();

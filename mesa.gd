@@ -8,13 +8,20 @@ extends Node2D
 var container_rodada: Node2D
 var BotaoTruco: TextureButton
 var BotaoPoder: TextureButton
-var botaoproxrodada: TextureButton
+var label_truco: Label
+var label_poder: Label
+var botaoproxrodada: Button
 var painel_truco_bot: PanelContainer
+var label_titulo_truco_bot: Label
 var botao_aceitar_truco: Button
+var botao_aumentar_truco: Button
 var botao_recusar_truco: Button
 var painel_mao_de_onze: PanelContainer
+var label_titulo_mao_de_onze: Label
 var botao_jogar_onze: Button
 var botao_correr_onze: Button
+var painel_dica_carta: PanelContainer
+var label_dica_carta: Label
 var placar_sprite: Sprite2D
 var placar_player: Sprite2D
 var placar_bot: Sprite2D
@@ -23,18 +30,37 @@ var label_valor_mao: Label
 var placa_manilhas: TextureRect
 var btn_manilhas_toggle: Button
 var overlay_manilhas_retrato: ColorRect
+var painel_manilhas_modal: PanelContainer
+var titulo_manilhas_modal: Label
+var img_manilhas_modal: TextureRect
+var btn_fechar_manilhas_modal: Button
 var botao_pausa: Button
 var camada_pausa: CanvasLayer
+var scroll_pausa: ScrollContainer
+var vbox_pausa: VBoxContainer
+var painel_pausa: PanelContainer
+var titulo_pausa: Label
+var lbl_vol_pausa_titulo: Label
 var slider_volume_pausa: HSlider
 var label_volume_pausa: Label
 var check_mudo_pausa: CheckButton
+var lbl_vol_sfx_pausa_titulo: Label
 var slider_volume_sfx_pausa: HSlider
 var label_volume_sfx_pausa: Label
 var check_mudo_sfx_pausa: CheckButton
 var check_tela_cheia_pausa: CheckButton
+var btn_continuar_pausa: Button
+var btn_reiniciar_pausa: Button
+var btn_trocar_poder_pausa: Button
+var btn_menu_pausa: Button
 var camada_fim_partida: CanvasLayer
+var painel_fim_partida: PanelContainer
 var label_titulo_fim: Label
 var label_placar_fim: Label
+var btn_jogar_novamente_fim: Button
+var btn_trocar_poder_fim: Button
+var btn_menu_fim: Button
+var painel_status: PanelContainer
 var status_label: Label
 var cache_truco: Dictionary = {}
 
@@ -78,7 +104,9 @@ var tween_tremor: Tween = null
 const TEMPO_AVISO_OCIOSO: float = 60.0
 var _tempo_ocioso_jogador: float = 0.0
 
-# Cartas do bot na mesa
+# Cartas do jogador e do bot na mesa
+var areas_jogador_mao: Array[Area2D] = []
+var carta_selecionada_area: Area2D = null
 var areas_bot: Array[Area2D] = []
 var cartas_bot: Array[Carta] = []
 var sprites_bot: Array[Sprite2D] = []
@@ -117,6 +145,7 @@ func _ready() -> void:
 	criar_valor_mao()
 	criar_guia_manilhas()
 	criar_status_label()
+	criar_dica_carta()
 	criar_menu_pausa()
 	criar_tela_fim_partida()
 	Globais.orientacao_mudou.connect(_on_orientacao_mudou)
@@ -139,6 +168,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not fim_de_partida:
 			get_viewport().set_input_as_handled()
 			alternar_pausa(true)
+			return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if Globais.eh_dispositivo_touch() and is_instance_valid(carta_selecionada_area):
+			if not _ponto_esta_em_carta_jogador(event.position):
+				_limpar_selecao_carta()
+
+
+func _ponto_esta_em_carta_jogador(pos_tela: Vector2) -> bool:
+	for area in areas_jogador_mao:
+		if not is_instance_valid(area) or not area.visible or not area.get_meta("na_mao", false):
+			continue
+		var colisao := area.get_meta("colisao", null) as CollisionShape2D
+		if colisao == null or not (colisao.shape is RectangleShape2D):
+			continue
+		var tam: Vector2 = (colisao.shape as RectangleShape2D).size
+		var rect_local := Rect2(-tam * 0.5, tam)
+		var pos_local: Vector2 = area.to_local(pos_tela)
+		if rect_local.has_point(pos_local):
+			return true
+	return false
 
 
 func _exit_tree() -> void:
@@ -192,9 +241,7 @@ func criar_fundo() -> void:
 	var fundo := TextureRect.new()
 	fundo.texture = load("res://sprites/PlaceHolders/cenario.png")
 	fundo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	fundo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	fundo.stretch_mode = TextureRect.STRETCH_SCALE
-	fundo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	Globais.configurar_fundo_cenario(fundo)
 	fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	camada.add_child(fundo)
 
@@ -202,85 +249,155 @@ func criar_fundo() -> void:
 func _obter_layout() -> Dictionary:
 	var vp: Vector2 = get_viewport_rect().size
 	var retrato: bool = Globais.eh_retrato()
+	var is_touch: bool = Globais.eh_dispositivo_touch()
 	var cx: float = vp.x * 0.5
 	if retrato:
+		var play_top: float = 380.0
+		var action_bar_h: float = 268.0
+		var play_bottom: float = vp.y - action_bar_h
+
+		var esc_bot_v: float = 0.48
+		var bh: float = 512.0 * esc_bot_v
+		var bw: float = 356.0 * esc_bot_v
+		var y_bot: float = play_top + bh * 0.5 + 10.0
+		var esp_bot: float = minf(260.0, (vp.x - bw - 80.0) * 0.5)
+
+		var esc_pl_v: float = 0.68
+		var plh: float = 512.0 * esc_pl_v
+		var plw: float = 356.0 * esc_pl_v
+		var y_jogador: float = play_bottom - plh * 0.5 - 14.0
+		var esp_mao: float = minf(310.0, (vp.x - plw - 64.0) * 0.5)
+
+		var bot_bottom: float = y_bot + bh * 0.5
+		var player_top: float = y_jogador - plh * 0.5 - 36.0
+		var mid_avail: float = maxf(player_top - bot_bottom, 220.0)
+		var sc_m: float = clampf(minf(0.50, (mid_avail - 140.0) / 512.0), 0.30, 0.50)
+		var mh: float = 512.0 * sc_m
+		var mw: float = 356.0 * sc_m
+		var mesa_dx: float = 46.0
+		var mesa_dy: float = 34.0
+		var esc_wel_v: float = 1.2
+		var wel_sz: float = 67.0 * esc_wel_v
+		var block_h: float = mh + mesa_dy + 16.0 + wel_sz
+		var block_top: float = bot_bottom + (mid_avail - block_h) * 0.5
+		var y_mesa: float = block_top + (mh + mesa_dy) * 0.5
+		var y_wel: float = block_top + mh + mesa_dy + 16.0 + wel_sz * 0.5
+		var mesa_esp: float = minf(320.0, (vp.x - (mw + mesa_dx) - 56.0) * 0.5)
+
+		var pos_placar := Vector2(vp.x - 188.0, 108.0)
 		return {
 			"retrato": true,
+			"touch": is_touch,
 			"vp": vp,
 			"cx": cx,
-			"pos_baralho": Vector2(cx, vp.y * 0.44),
-			"escala_jogador": Vector2(0.66, 0.66),
-			"escala_bot": Vector2(0.58, 0.58),
-			"escala_mesa": Vector2(0.54, 0.54),
-			"pos_jogador_x_base": cx - 290.0,
-			"esp_mao": 290.0,
-			"y_jogador": vp.y * 0.72,
-			"pos_bot_x_base": cx - 280.0,
-			"esp_bot": 280.0,
-			"y_bot": vp.y * 0.23,
-			"mesa_x_base": cx - 310.0,
-			"mesa_esp": 310.0,
-			"mesa_dx": 28.0,
-			"y_mesa": vp.y * 0.45,
-			"wel_x_base": cx - 310.0,
-			"wel_esp": 310.0,
-			"y_wel": vp.y * 0.55,
-			"pos_truco": Vector2(cx - 270.0, vp.y - 255.0),
-			"size_truco": Vector2(230.0, 230.0),
-			"pos_poder": Vector2(cx + 55.0, vp.y - 240.0),
-			"size_poder": Vector2(200.0, 200.0),
-			"pos_prox": Vector2(cx - 80.0, vp.y * 0.57),
-			"size_prox": Vector2(160.0, 120.0),
-			"pos_placar": Vector2(vp.x - 230.0, 110.0),
-			"escala_placar": Vector2(1.35, 1.35),
-			"pos_valor_x": vp.x - 230.0,
-			"pos_valor_y": 188.0,
-			"pos_pausa": Vector2(28.0, 36.0),
-			"size_pausa": Vector2(170.0, 64.0),
-			"font_pausa": 26,
-			"pos_status": Vector2(32.0, 235.0),
-			"size_status": Vector2(maxf(vp.x - 64.0, 320.0), 96.0),
-			"font_status": 28,
-			"y_painel_decisao": vp.y * 0.34,
+			"pos_baralho": Vector2(cx, y_mesa),
+			"escala_jogador": Vector2(esc_pl_v, esc_pl_v),
+			"escala_bot": Vector2(esc_bot_v, esc_bot_v),
+			"escala_mesa": Vector2(sc_m, sc_m),
+			"escala_wel": Vector2(esc_wel_v, esc_wel_v),
+			"pos_jogador_x_base": cx - esp_mao,
+			"esp_mao": esp_mao,
+			"y_jogador": y_jogador,
+			"pos_bot_x_base": cx - esp_bot,
+			"esp_bot": esp_bot,
+			"y_bot": y_bot,
+			"mesa_x_base": cx - mesa_esp,
+			"mesa_esp": mesa_esp,
+			"mesa_dx": mesa_dx,
+			"mesa_dy": mesa_dy,
+			"y_mesa": y_mesa,
+			"wel_x_base": cx - mesa_esp,
+			"wel_esp": mesa_esp,
+			"y_wel": y_wel,
+			"pos_truco": Vector2(cx - 250.0, play_bottom + 14.0),
+			"size_truco": Vector2(164.0, 164.0),
+			"pos_poder": Vector2(cx + 86.0, play_bottom + 14.0),
+			"size_poder": Vector2(164.0, 164.0),
+			"font_acao_lbl": 30,
+			"pos_prox": Vector2(cx - 250.0, play_bottom + 56.0),
+			"size_prox": Vector2(500.0, 116.0),
+			"font_prox": 36,
+			"pos_placar": pos_placar,
+			"escala_placar": Vector2(1.15, 1.15),
+			"pos_valor_x": pos_placar.x,
+			"pos_valor_y": 200.0,
+			"font_valor": 30,
+			"pos_pausa": Vector2(28.0, 28.0),
+			"size_pausa": Vector2(240.0, 88.0),
+			"font_pausa": 34,
+			"pos_manilhas_btn": Vector2(28.0, 128.0),
+			"size_manilhas_btn": Vector2(240.0, 84.0),
+			"font_manilhas_btn": 32,
+			"pos_status": Vector2(28.0, 268.0),
+			"size_status": Vector2(maxf(vp.x - 56.0, 320.0), 100.0),
+			"font_status": 34,
+			"y_painel_decisao": play_top + 16.0,
 		}
+
+	var esc_bot_l: float = 0.42
+	var esc_pl_l: float = 0.50 if is_touch else 0.46
+	var esp_mao_l: float = 215.0 if is_touch else 190.0
+	var y_bot_l: float = 208.0
+	var y_jogador_l: float = vp.y - (512.0 * esc_pl_l) * 0.5 - 32.0
+	var y_mesa_l: float = 472.0 if vp.y <= 1120.0 else (y_bot_l + y_jogador_l) * 0.48
+	var btn_sz_l: float = 152.0 if is_touch else 136.0
+	var gap_btns_l: float = 84.0
+	var right_start_l: float = minf(
+		cx + esp_mao_l + (356.0 * esc_pl_l) * 0.5 + 40.0,
+		vp.x - (btn_sz_l * 2.0 + gap_btns_l) - 28.0
+	)
+	var btn_y_l: float = vp.y - btn_sz_l - 64.0
+	var pausa_w_l: float = 180.0 if is_touch else 140.0
+	var pausa_h_l: float = 72.0 if is_touch else 50.0
+	var status_left_l: float = maxf(24.0 + pausa_w_l + 24.0, cx - 560.0)
+	var status_w_l: float = minf(maxf(vp.x - status_left_l * 2.0, 420.0), 1120.0)
 	return {
 		"retrato": false,
+		"touch": is_touch,
 		"vp": vp,
 		"cx": cx,
-		"pos_baralho": Vector2(cx, 480.0),
-		"escala_jogador": Vector2(0.45, 0.45),
-		"escala_bot": Vector2(0.45, 0.45),
-		"escala_mesa": Vector2(0.45, 0.45),
-		"pos_jogador_x_base": cx - 185.0,
-		"esp_mao": 170.0,
-		"y_jogador": 850.0,
-		"pos_bot_x_base": cx - 185.0,
-		"esp_bot": 170.0,
-		"y_bot": 200.0,
-		"mesa_x_base": cx - 325.0,
-		"mesa_esp": 300.0,
-		"mesa_dx": 35.0,
-		"y_mesa": 525.0,
-		"wel_x_base": cx - 580.0,
-		"wel_esp": 290.0,
-		"y_wel": 690.0,
-		"pos_truco": Vector2(cx - 230.0, 912.0),
-		"size_truco": Vector2(220.0, 220.0),
-		"pos_poder": Vector2(cx + 5.0, 928.0),
-		"size_poder": Vector2(180.0, 180.0),
-		"pos_prox": Vector2(cx + 440.0, 480.0),
-		"size_prox": Vector2(128.0, 96.0),
-		"pos_placar": Vector2(345.0, 210.0),
-		"escala_placar": Vector2(2.0, 2.0),
-		"pos_valor_x": 345.0,
-		"pos_valor_y": 300.0,
-		"pos_pausa": Vector2(24.0, 24.0),
-		"size_pausa": Vector2(130.0, 46.0),
-		"font_pausa": 20,
-		"pos_status": Vector2(260.0, 22.0),
-		"size_status": Vector2(maxf(vp.x - 520.0, 400.0), 76.0),
-		"font_status": 24,
-		"y_painel_decisao": 330.0,
+		"pos_baralho": Vector2(cx, y_mesa_l),
+		"escala_jogador": Vector2(esc_pl_l, esc_pl_l),
+		"escala_bot": Vector2(esc_bot_l, esc_bot_l),
+		"escala_mesa": Vector2(0.42, 0.42),
+		"escala_wel": Vector2.ONE,
+		"pos_jogador_x_base": cx - esp_mao_l,
+		"esp_mao": esp_mao_l,
+		"y_jogador": y_jogador_l,
+		"pos_bot_x_base": cx - 176.0,
+		"esp_bot": 176.0,
+		"y_bot": y_bot_l,
+		"mesa_x_base": cx - 285.0,
+		"mesa_esp": 285.0,
+		"mesa_dx": 42.0,
+		"mesa_dy": 28.0,
+		"y_mesa": y_mesa_l,
+		"wel_x_base": cx - 285.0,
+		"wel_esp": 285.0,
+		"y_wel": y_mesa_l + 174.0,
+		"pos_truco": Vector2(right_start_l, btn_y_l),
+		"size_truco": Vector2(btn_sz_l, btn_sz_l),
+		"pos_poder": Vector2(right_start_l + btn_sz_l + gap_btns_l, btn_y_l),
+		"size_poder": Vector2(btn_sz_l, btn_sz_l),
+		"font_acao_lbl": 20,
+		"pos_prox": Vector2(minf(cx + 460.0, vp.x - 284.0), y_mesa_l - 52.0),
+		"size_prox": Vector2(260.0, 104.0),
+		"font_prox": 22,
+		"pos_placar": Vector2(270.0, 240.0),
+		"escala_placar": Vector2(1.65, 1.65),
+		"pos_valor_x": 270.0,
+		"pos_valor_y": 376.0,
+		"font_valor": 22,
+		"pos_pausa": Vector2(24.0, 20.0),
+		"size_pausa": Vector2(pausa_w_l, pausa_h_l),
+		"font_pausa": 26 if is_touch else 20,
+		"pos_manilhas_btn": Vector2(24.0, 104.0),
+		"size_manilhas_btn": Vector2(180.0, 60.0),
+		"font_manilhas_btn": 22,
+		"pos_status": Vector2(cx - status_w_l * 0.5, 16.0),
+		"size_status": Vector2(status_w_l, 76.0),
+		"font_status": 26 if is_touch else 24,
+		"y_painel_decisao": 250.0,
 	}
 
 
@@ -334,11 +451,6 @@ func criar_guia_manilhas() -> void:
 	overlay_manilhas_retrato.color = Color(0, 0, 0, 0.72)
 	overlay_manilhas_retrato.visible = false
 	overlay_manilhas_retrato.mouse_filter = Control.MOUSE_FILTER_STOP
-	overlay_manilhas_retrato.gui_input.connect(func(event: InputEvent):
-		if event is InputEventMouseButton and event.pressed:
-			Globais.tocar_sfx("menu_back")
-			overlay_manilhas_retrato.visible = false
-	)
 	raiz.add_child(overlay_manilhas_retrato)
 
 	var centro := CenterContainer.new()
@@ -346,7 +458,7 @@ func criar_guia_manilhas() -> void:
 	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay_manilhas_retrato.add_child(centro)
 
-	var painel := PanelContainer.new()
+	painel_manilhas_modal = PanelContainer.new()
 	var estilo := StyleBoxFlat.new()
 	estilo.bg_color = Color(0.08, 0.08, 0.1, 0.96)
 	estilo.border_color = Color(0.95, 0.78, 0.3, 0.95)
@@ -356,35 +468,62 @@ func criar_guia_manilhas() -> void:
 	estilo.content_margin_right = 24.0
 	estilo.content_margin_top = 20.0
 	estilo.content_margin_bottom = 20.0
-	painel.add_theme_stylebox_override("panel", estilo)
-	centro.add_child(painel)
+	painel_manilhas_modal.add_theme_stylebox_override("panel", estilo)
+	centro.add_child(painel_manilhas_modal)
+
+	overlay_manilhas_retrato.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			if not painel_manilhas_modal.get_global_rect().has_point(event.position):
+				Globais.tocar_sfx("menu_back")
+				overlay_manilhas_retrato.visible = false
+	)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 16)
-	painel.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 18)
+	painel_manilhas_modal.add_child(vbox)
 
-	var img := TextureRect.new()
-	img.texture = tex_manilhas
-	img.custom_minimum_size = Vector2(620, 392)
-	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	vbox.add_child(img)
+	titulo_manilhas_modal = Label.new()
+	titulo_manilhas_modal.text = "ORDEM DAS MANILHAS"
+	titulo_manilhas_modal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo_manilhas_modal.add_theme_font_size_override("font_size", 38)
+	titulo_manilhas_modal.add_theme_color_override("font_color", Color(0.95, 0.78, 0.3, 1.0))
+	vbox.add_child(titulo_manilhas_modal)
 
-	var btn_fechar := Button.new()
-	btn_fechar.text = "FECHAR"
-	btn_fechar.custom_minimum_size = Vector2(240, 58)
-	btn_fechar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	btn_fechar.add_theme_font_size_override("font_size", 24)
-	btn_fechar.add_theme_color_override("font_color", Color.WHITE)
-	btn_fechar.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.16, 0.16), Color(0.95, 0.35, 0.35)))
-	btn_fechar.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
-	btn_fechar.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
-	btn_fechar.pressed.connect(func():
+	img_manilhas_modal = TextureRect.new()
+	img_manilhas_modal.texture = tex_manilhas
+	img_manilhas_modal.custom_minimum_size = Vector2(620, 392)
+	img_manilhas_modal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	img_manilhas_modal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img_manilhas_modal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	img_manilhas_modal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	vbox.add_child(img_manilhas_modal)
+
+	btn_fechar_manilhas_modal = Button.new()
+	btn_fechar_manilhas_modal.text = "FECHAR"
+	btn_fechar_manilhas_modal.custom_minimum_size = Vector2(340, 92)
+	btn_fechar_manilhas_modal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_fechar_manilhas_modal.add_theme_font_size_override("font_size", 32)
+	btn_fechar_manilhas_modal.add_theme_color_override("font_color", Color.WHITE)
+	btn_fechar_manilhas_modal.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.16, 0.16), Color(0.95, 0.35, 0.35)))
+	btn_fechar_manilhas_modal.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
+	btn_fechar_manilhas_modal.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
+	btn_fechar_manilhas_modal.pressed.connect(func():
 		Globais.tocar_sfx("menu_back")
 		overlay_manilhas_retrato.visible = false
 	)
-	vbox.add_child(btn_fechar)
+	vbox.add_child(btn_fechar_manilhas_modal)
+
+
+func _criar_label_acao() -> Label:
+	var lbl := Label.new()
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", 22)
+	lbl.add_theme_color_override("font_color", Color.WHITE)
+	lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	lbl.add_theme_constant_override("outline_size", 5)
+	return lbl
 
 
 func criar_botao() -> void:
@@ -393,14 +532,21 @@ func criar_botao() -> void:
 
 	BotaoTruco.ignore_texture_size = true
 	BotaoTruco.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	BotaoTruco.custom_minimum_size = Vector2(220, 220)
-	BotaoTruco.size = Vector2(220, 220)
+	BotaoTruco.custom_minimum_size = Vector2(164, 164)
+	BotaoTruco.size = Vector2(164, 164)
 	BotaoTruco.scale = Vector2.ONE
+	BotaoTruco.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	Globais.sprite_poder(BotaoPoder)
+	BotaoPoder.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	label_truco = _criar_label_acao()
+	label_poder = _criar_label_acao()
 
 	add_child(BotaoTruco)
 	add_child(BotaoPoder)
+	add_child(label_truco)
+	add_child(label_poder)
 
 	criar_painel_truco_bot()
 	criar_painel_mao_de_onze()
@@ -417,22 +563,33 @@ func criar_botao() -> void:
 func criar_painel_truco_bot() -> void:
 	painel_truco_bot = PanelContainer.new()
 	painel_truco_bot.visible = false
-	painel_truco_bot.z_index = 15
+	painel_truco_bot.z_index = 16
 
 	var estilo_painel := StyleBoxFlat.new()
-	estilo_painel.bg_color = Color(0.08, 0.08, 0.1, 0.90)
-	estilo_painel.border_color = Color(0.95, 0.78, 0.3, 0.95)
-	estilo_painel.set_border_width_all(2)
-	estilo_painel.set_corner_radius_all(12)
-	estilo_painel.content_margin_left = 16.0
-	estilo_painel.content_margin_right = 16.0
-	estilo_painel.content_margin_top = 12.0
-	estilo_painel.content_margin_bottom = 12.0
+	estilo_painel.bg_color = Color(0.08, 0.08, 0.11, 0.95)
+	estilo_painel.border_color = Color(0.95, 0.38, 0.35, 0.98)
+	estilo_painel.set_border_width_all(3)
+	estilo_painel.set_corner_radius_all(14)
+	estilo_painel.content_margin_left = 20.0
+	estilo_painel.content_margin_right = 20.0
+	estilo_painel.content_margin_top = 16.0
+	estilo_painel.content_margin_bottom = 16.0
 	painel_truco_bot.add_theme_stylebox_override("panel", estilo_painel)
 
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 14)
+	painel_truco_bot.add_child(vbox)
+
+	label_titulo_truco_bot = Label.new()
+	label_titulo_truco_bot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label_titulo_truco_bot.add_theme_font_size_override("font_size", 30)
+	label_titulo_truco_bot.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35, 1.0))
+	vbox.add_child(label_titulo_truco_bot)
+
 	var hbox := HBoxContainer.new()
+	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	hbox.add_theme_constant_override("separation", 16)
-	painel_truco_bot.add_child(hbox)
+	vbox.add_child(hbox)
 
 	botao_aceitar_truco = Button.new()
 	botao_aceitar_truco.custom_minimum_size = Vector2(240, 56)
@@ -454,28 +611,54 @@ func criar_painel_truco_bot() -> void:
 	botao_recusar_truco.pressed.connect(correr)
 	hbox.add_child(botao_recusar_truco)
 
+	botao_aumentar_truco = Button.new()
+	botao_aumentar_truco.custom_minimum_size = Vector2(300, 56)
+	botao_aumentar_truco.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	botao_aumentar_truco.add_theme_font_size_override("font_size", 24)
+	botao_aumentar_truco.add_theme_color_override("font_color", Color.WHITE)
+	botao_aumentar_truco.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.38, 0.08), Color(0.98, 0.78, 0.28)))
+	botao_aumentar_truco.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.48, 0.12), Color(1.0, 0.86, 0.40)))
+	botao_aumentar_truco.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.44, 0.28, 0.05), Color(0.98, 0.78, 0.28)))
+	botao_aumentar_truco.pressed.connect(func():
+		if pode_jogador_trucar():
+			aumentar_truco_para_bot()
+	)
+	vbox.add_child(botao_aumentar_truco)
+
 	add_child(painel_truco_bot)
 
 
 func criar_painel_mao_de_onze() -> void:
 	painel_mao_de_onze = PanelContainer.new()
 	painel_mao_de_onze.visible = false
-	painel_mao_de_onze.z_index = 15
+	painel_mao_de_onze.z_index = 16
 
 	var estilo_painel := StyleBoxFlat.new()
-	estilo_painel.bg_color = Color(0.08, 0.08, 0.1, 0.90)
-	estilo_painel.border_color = Color(0.95, 0.78, 0.3, 0.95)
-	estilo_painel.set_border_width_all(2)
-	estilo_painel.set_corner_radius_all(12)
-	estilo_painel.content_margin_left = 16.0
-	estilo_painel.content_margin_right = 16.0
-	estilo_painel.content_margin_top = 12.0
-	estilo_painel.content_margin_bottom = 12.0
+	estilo_painel.bg_color = Color(0.08, 0.08, 0.11, 0.95)
+	estilo_painel.border_color = Color(0.95, 0.78, 0.3, 0.98)
+	estilo_painel.set_border_width_all(3)
+	estilo_painel.set_corner_radius_all(14)
+	estilo_painel.content_margin_left = 20.0
+	estilo_painel.content_margin_right = 20.0
+	estilo_painel.content_margin_top = 16.0
+	estilo_painel.content_margin_bottom = 16.0
 	painel_mao_de_onze.add_theme_stylebox_override("panel", estilo_painel)
 
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 14)
+	painel_mao_de_onze.add_child(vbox)
+
+	label_titulo_mao_de_onze = Label.new()
+	label_titulo_mao_de_onze.text = "MÃO DE ONZE!"
+	label_titulo_mao_de_onze.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label_titulo_mao_de_onze.add_theme_font_size_override("font_size", 30)
+	label_titulo_mao_de_onze.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35, 1.0))
+	vbox.add_child(label_titulo_mao_de_onze)
+
 	var hbox := HBoxContainer.new()
+	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	hbox.add_theme_constant_override("separation", 16)
-	painel_mao_de_onze.add_child(hbox)
+	vbox.add_child(hbox)
 
 	botao_jogar_onze = Button.new()
 	botao_jogar_onze.text = "JOGAR (3 pts)"
@@ -522,25 +705,53 @@ func posicionar_botoes() -> void:
 	var layout: Dictionary = _obter_layout()
 	var tamanho_viewport: Vector2 = layout["vp"]
 	var retrato: bool = layout["retrato"]
+	var is_touch: bool = layout["touch"]
 	var y_painel: float = layout["y_painel_decisao"]
 
-	BotaoTruco.position = layout["pos_truco"]
-	BotaoTruco.size = layout["size_truco"]
-	BotaoTruco.custom_minimum_size = layout["size_truco"]
-	BotaoPoder.position = layout["pos_poder"]
-	BotaoPoder.size = layout["size_poder"]
-	BotaoPoder.custom_minimum_size = layout["size_poder"]
+	var pos_truco: Vector2 = layout["pos_truco"]
+	var size_truco: Vector2 = layout["size_truco"]
+	var pos_poder: Vector2 = layout["pos_poder"]
+	var size_poder: Vector2 = layout["size_poder"]
+	var font_lbl: int = int(layout["font_acao_lbl"])
 
-	var larg_btn_painel: float = minf(340.0, (tamanho_viewport.x - 140.0) * 0.5) if retrato else 240.0
-	var alt_btn_painel: float = 68.0 if retrato else 56.0
-	var font_btn_painel: int = 24
+	BotaoTruco.position = pos_truco
+	BotaoTruco.size = size_truco
+	BotaoTruco.custom_minimum_size = size_truco
+	BotaoPoder.position = pos_poder
+	BotaoPoder.size = size_poder
+	BotaoPoder.custom_minimum_size = size_poder
+
+	if is_instance_valid(label_truco):
+		var lbl_w_t: float = (size_truco.x + 60.0) if retrato else minf(size_truco.x + 64.0, 212.0)
+		label_truco.position = Vector2(pos_truco.x + size_truco.x * 0.5 - lbl_w_t * 0.5, pos_truco.y + size_truco.y + 4.0)
+		label_truco.size = Vector2(lbl_w_t, 40.0 if retrato else 34.0)
+		label_truco.add_theme_font_size_override("font_size", font_lbl)
+	if is_instance_valid(label_poder):
+		var lbl_w_p: float = (size_poder.x + 76.0) if retrato else minf(size_poder.x + 64.0, 212.0)
+		label_poder.position = Vector2(pos_poder.x + size_poder.x * 0.5 - lbl_w_p * 0.5, pos_poder.y + size_poder.y + 4.0)
+		label_poder.size = Vector2(lbl_w_p, 40.0 if retrato else 34.0)
+		label_poder.add_theme_font_size_override("font_size", font_lbl)
+
+	var larg_btn_painel: float = minf(420.0, (tamanho_viewport.x - 160.0) * 0.5) if retrato else (270.0 if is_touch else 240.0)
+	var alt_btn_painel: float = 104.0 if retrato else (64.0 if is_touch else 56.0)
+	var font_btn_painel: int = 32 if retrato else (24 if is_touch else 22)
+	var font_titulo_painel: int = 38 if retrato else (28 if is_touch else 26)
+
+	if is_instance_valid(label_titulo_truco_bot):
+		label_titulo_truco_bot.add_theme_font_size_override("font_size", font_titulo_painel)
 	if is_instance_valid(botao_aceitar_truco):
 		botao_aceitar_truco.custom_minimum_size = Vector2(larg_btn_painel, alt_btn_painel)
 		botao_aceitar_truco.add_theme_font_size_override("font_size", font_btn_painel)
 	if is_instance_valid(botao_recusar_truco):
 		botao_recusar_truco.custom_minimum_size = Vector2(larg_btn_painel, alt_btn_painel)
 		botao_recusar_truco.add_theme_font_size_override("font_size", font_btn_painel)
-	var larg_btn_onze: float = minf(320.0, (tamanho_viewport.x - 140.0) * 0.5) if retrato else 220.0
+	if is_instance_valid(botao_aumentar_truco):
+		botao_aumentar_truco.custom_minimum_size = Vector2(larg_btn_painel * 2.0 + 16.0, alt_btn_painel * 0.88 if retrato else alt_btn_painel)
+		botao_aumentar_truco.add_theme_font_size_override("font_size", font_btn_painel)
+
+	if is_instance_valid(label_titulo_mao_de_onze):
+		label_titulo_mao_de_onze.add_theme_font_size_override("font_size", font_titulo_painel)
+	var larg_btn_onze: float = minf(420.0, (tamanho_viewport.x - 160.0) * 0.5) if retrato else (250.0 if is_touch else 220.0)
 	if is_instance_valid(botao_jogar_onze):
 		botao_jogar_onze.custom_minimum_size = Vector2(larg_btn_onze, alt_btn_painel)
 		botao_jogar_onze.add_theme_font_size_override("font_size", font_btn_painel)
@@ -562,49 +773,130 @@ func posicionar_botoes() -> void:
 
 func reorganizar_layout() -> void:
 	var layout: Dictionary = _obter_layout()
+	var vp: Vector2 = layout["vp"]
 	var retrato: bool = layout["retrato"]
+	var is_touch: bool = layout["touch"]
+	var modo_mobile: bool = retrato or is_touch
 
+	_limpar_selecao_carta()
 	posicionar_botoes()
 
 	if is_instance_valid(placar_sprite):
 		placar_sprite.position = layout["pos_placar"]
 		placar_sprite.scale = layout["escala_placar"]
 
+	if is_instance_valid(label_valor_mao):
+		label_valor_mao.add_theme_font_size_override("font_size", int(layout["font_valor"]))
 	if is_instance_valid(painel_valor_mao):
 		painel_valor_mao.reset_size()
 		var tam_val: Vector2 = painel_valor_mao.get_combined_minimum_size()
 		painel_valor_mao.size = tam_val
-		painel_valor_mao.position = Vector2(float(layout["pos_valor_x"]) - tam_val.x * 0.5, float(layout["pos_valor_y"]))
+		var vx: float = clampf(float(layout["pos_valor_x"]) - tam_val.x * 0.5, 20.0, maxf(20.0, vp.x - tam_val.x - 20.0))
+		painel_valor_mao.position = Vector2(vx, float(layout["pos_valor_y"]))
 
 	if is_instance_valid(botao_pausa):
 		botao_pausa.position = layout["pos_pausa"]
 		botao_pausa.size = layout["size_pausa"]
 		botao_pausa.add_theme_font_size_override("font_size", int(layout["font_pausa"]))
 
+	if is_instance_valid(painel_status):
+		painel_status.position = layout["pos_status"]
+		painel_status.size = layout["size_status"]
 	if is_instance_valid(status_label):
-		status_label.position = layout["pos_status"]
-		status_label.size = layout["size_status"]
 		status_label.add_theme_font_size_override("font_size", int(layout["font_status"]))
 
 	if is_instance_valid(botaoproxrodada):
 		botaoproxrodada.size = layout["size_prox"]
 		botaoproxrodada.position = layout["pos_prox"]
+		botaoproxrodada.add_theme_font_size_override("font_size", int(layout["font_prox"]))
 
 	if is_instance_valid(placa_manilhas):
 		placa_manilhas.visible = not retrato
 	if is_instance_valid(btn_manilhas_toggle):
 		btn_manilhas_toggle.visible = retrato
+		btn_manilhas_toggle.position = layout["pos_manilhas_btn"]
+		btn_manilhas_toggle.size = layout["size_manilhas_btn"]
+		btn_manilhas_toggle.add_theme_font_size_override("font_size", int(layout["font_manilhas_btn"]))
 	if is_instance_valid(overlay_manilhas_retrato) and not retrato:
 		overlay_manilhas_retrato.visible = false
 
+	# Atualizar modais responsivos
+	var f_titulo_m: int = 48 if retrato else (36 if is_touch else 34)
+	var f_ctrl_m: int = 36 if retrato else (26 if is_touch else 20)
+	var f_btn_m: int = 34 if retrato else (26 if is_touch else 22)
+	var tam_btn_m: Vector2 = Vector2(minf(540.0, vp.x - 140.0), 92.0) if retrato else (Vector2(380.0, 66.0) if is_touch else Vector2(300.0, 48.0))
+
+	if is_instance_valid(titulo_manilhas_modal):
+		titulo_manilhas_modal.add_theme_font_size_override("font_size", f_titulo_m)
+	if is_instance_valid(img_manilhas_modal):
+		var w_man: float = minf(840.0, vp.x - 100.0) if retrato else 620.0
+		img_manilhas_modal.custom_minimum_size = Vector2(w_man, w_man * (79.0 / 125.0))
+	if is_instance_valid(btn_fechar_manilhas_modal):
+		btn_fechar_manilhas_modal.custom_minimum_size = Vector2(340.0, 92.0) if retrato else Vector2(240.0, 58.0)
+		btn_fechar_manilhas_modal.add_theme_font_size_override("font_size", f_btn_m)
+
+	var larg_pausa: float = minf(880.0, maxf(vp.x - 96.0, 320.0)) if retrato else minf(640.0, maxf(vp.x - 140.0, 320.0))
+	var alt_max_pausa: float = maxf(vp.y - (120.0 if retrato else 140.0), 260.0)
+	if is_instance_valid(titulo_pausa):
+		titulo_pausa.add_theme_font_size_override("font_size", f_titulo_m)
+	if is_instance_valid(lbl_vol_pausa_titulo):
+		lbl_vol_pausa_titulo.add_theme_font_size_override("font_size", f_ctrl_m)
+	if is_instance_valid(label_volume_pausa):
+		label_volume_pausa.add_theme_font_size_override("font_size", f_ctrl_m)
+	if is_instance_valid(lbl_vol_sfx_pausa_titulo):
+		lbl_vol_sfx_pausa_titulo.add_theme_font_size_override("font_size", f_ctrl_m)
+	if is_instance_valid(label_volume_sfx_pausa):
+		label_volume_sfx_pausa.add_theme_font_size_override("font_size", f_ctrl_m)
+	if is_instance_valid(slider_volume_pausa):
+		Globais.estilizar_slider(slider_volume_pausa, modo_mobile)
+	if is_instance_valid(slider_volume_sfx_pausa):
+		Globais.estilizar_slider(slider_volume_sfx_pausa, modo_mobile)
+	if is_instance_valid(check_mudo_pausa):
+		check_mudo_pausa.add_theme_font_size_override("font_size", f_ctrl_m)
+		Globais.estilizar_switch(check_mudo_pausa, modo_mobile)
+	if is_instance_valid(check_mudo_sfx_pausa):
+		check_mudo_sfx_pausa.add_theme_font_size_override("font_size", f_ctrl_m)
+		Globais.estilizar_switch(check_mudo_sfx_pausa, modo_mobile)
+	if is_instance_valid(check_tela_cheia_pausa):
+		check_tela_cheia_pausa.add_theme_font_size_override("font_size", f_ctrl_m)
+		Globais.estilizar_switch(check_tela_cheia_pausa, modo_mobile)
+	for b_pausa in [btn_continuar_pausa, btn_reiniciar_pausa, btn_trocar_poder_pausa, btn_menu_pausa]:
+		if is_instance_valid(b_pausa):
+			b_pausa.custom_minimum_size = tam_btn_m
+			b_pausa.add_theme_font_size_override("font_size", f_btn_m)
+	if is_instance_valid(scroll_pausa):
+		var alt_conteudo_pausa: float = 780.0
+		if is_instance_valid(vbox_pausa):
+			var min_h: float = vbox_pausa.get_combined_minimum_size().y + 12.0
+			if min_h > 12.0:
+				alt_conteudo_pausa = min_h
+		scroll_pausa.custom_minimum_size = Vector2(larg_pausa, minf(alt_max_pausa, alt_conteudo_pausa))
+	if is_instance_valid(painel_pausa):
+		painel_pausa.reset_size()
+
+	var f_titulo_fim: int = 50 if retrato else (42 if is_touch else 38)
+	var f_placar_fim: int = 32 if retrato else (28 if is_touch else 24)
+	var tam_btn_fim: Vector2 = Vector2(minf(540.0, vp.x - 140.0), 96.0) if retrato else (Vector2(380.0, 68.0) if is_touch else Vector2(320.0, 52.0))
+	if is_instance_valid(label_titulo_fim):
+		label_titulo_fim.add_theme_font_size_override("font_size", f_titulo_fim)
+	if is_instance_valid(label_placar_fim):
+		label_placar_fim.add_theme_font_size_override("font_size", f_placar_fim)
+	for b_fim in [btn_jogar_novamente_fim, btn_trocar_poder_fim, btn_menu_fim]:
+		if is_instance_valid(b_fim):
+			b_fim.custom_minimum_size = tam_btn_fim
+			b_fim.add_theme_font_size_override("font_size", f_btn_m)
+	if is_instance_valid(painel_fim_partida):
+		painel_fim_partida.reset_size()
+
 	if is_instance_valid(container_rodada):
+		var esc_wel: Vector2 = layout["escala_wel"]
+		var mesa_dx_v: float = float(layout["mesa_dx"])
+		var mesa_dy_v: float = float(layout["mesa_dy"])
 		for filho in container_rodada.get_children():
 			if filho is Sprite2D and filho.has_meta("wel_vaza_idx"):
 				var idx_wel: int = int(filho.get_meta("wel_vaza_idx"))
-				if retrato:
-					filho.position = Vector2(float(layout["wel_x_base"]) + float(idx_wel) * float(layout["wel_esp"]), float(layout["y_wel"]))
-				else:
-					filho.position = Vector2(float(layout["wel_x_base"]) + float(idx_wel + 1) * float(layout["wel_esp"]), float(layout["y_wel"]))
+				filho.position = Vector2(float(layout["wel_x_base"]) + float(idx_wel) * float(layout["wel_esp"]), float(layout["y_wel"]))
+				filho.scale = esc_wel
 				continue
 
 			if not (filho is Area2D):
@@ -617,8 +909,11 @@ func reorganizar_layout() -> void:
 			if area.get_meta("na_mesa", false):
 				var vaza_idx: int = int(area.get_meta("vaza_idx", 0))
 				var ordem_vaza: int = int(area.get_meta("ordem_vaza", 1))
-				var dx_mesa: float = 0.0 if ordem_vaza == 1 else float(layout["mesa_dx"])
-				var pos_mesa := Vector2(float(layout["mesa_x_base"]) + float(vaza_idx) * float(layout["mesa_esp"]) + dx_mesa, float(layout["y_mesa"]))
+				var sinal_ordem: float = -0.5 if ordem_vaza == 1 else 0.5
+				var pos_mesa := Vector2(
+					float(layout["mesa_x_base"]) + float(vaza_idx) * float(layout["mesa_esp"]) + mesa_dx_v * sinal_ordem,
+					float(layout["y_mesa"]) + mesa_dy_v * sinal_ordem
+				)
 				var esc_mesa: Vector2 = layout["escala_mesa"]
 				area.position = pos_mesa
 				area.scale = Vector2.ONE
@@ -646,6 +941,13 @@ func reorganizar_layout() -> void:
 					sprite_filho.scale = esc_alvo
 					if colisao_filho != null and colisao_filho.shape is RectangleShape2D and sprite_filho.texture != null:
 						(colisao_filho.shape as RectangleShape2D).size = sprite_filho.texture.get_size() * esc_alvo
+
+			if area.has_meta("indicador_poder"):
+				var ind := area.get_meta("indicador_poder", null) as Sprite2D
+				if is_instance_valid(ind):
+					_posicionar_indicador_poder(area, ind)
+
+	atualizar_controles()
 
 
 func obter_nome_nivel_truco(nivel: int) -> String:
@@ -679,11 +981,71 @@ func pode_jogador_correr() -> bool:
 
 
 func atualizar_controles() -> void:
+	var ocultar_barra_acao: bool = Globais.eh_retrato() and rodfim and not fim_de_partida
+	if is_instance_valid(BotaoTruco):
+		BotaoTruco.visible = not ocultar_barra_acao
+	if is_instance_valid(BotaoPoder):
+		BotaoPoder.visible = not ocultar_barra_acao
+	if is_instance_valid(label_truco):
+		label_truco.visible = not ocultar_barra_acao
+	if is_instance_valid(label_poder):
+		label_poder.visible = not ocultar_barra_acao
+
 	atualizar_botao_truco()
 	atualizar_visual_botao_poder()
 	atualizar_painel_truco_bot()
 	atualizar_painel_mao_de_onze()
 	atualizar_valor_mao()
+	_atualizar_estilo_status()
+	_atualizar_destaque_alvos_poder()
+
+
+func _atualizar_estilo_status() -> void:
+	if not is_instance_valid(painel_status):
+		return
+	var tem_texto: bool = is_instance_valid(status_label) and status_label.text.strip_edges() != ""
+	painel_status.visible = tem_texto
+	if not tem_texto:
+		return
+	var estilo := painel_status.get_theme_stylebox("panel") as StyleBoxFlat
+	if estilo == null:
+		return
+	if truco_pendente_jogador:
+		estilo.border_color = Color(0.95, 0.35, 0.32, 0.98)
+	elif Globais.poder_ativo() or aguard_bot:
+		estilo.border_color = Color(1.0, 0.82, 0.25, 0.98)
+	elif bot_pensando or (not vez_do_jogador and not rodfim and not decidindo_mao_de_onze):
+		estilo.border_color = Color(0.50, 0.52, 0.62, 0.85)
+	elif decidindo_mao_de_onze:
+		estilo.border_color = Color(0.95, 0.78, 0.3, 0.98)
+	else:
+		estilo.border_color = Color(0.36, 0.88, 0.46, 0.95)
+
+
+func _atualizar_destaque_alvos_poder() -> void:
+	var destacar_jogador: bool = (not rodfim and not animando_distribuicao and not animando_poder and not animando_jogada and vez_do_jogador and (Globais.arg_carta or Globais.arg_troca))
+	var destacar_bot: bool = (not rodfim and not animando_distribuicao and not animando_poder and not animando_jogada and vez_do_jogador and (aguard_bot or Globais.arg_carta_bot or Globais.arg_revelar))
+	var cor_alvo := Color(1.18, 1.10, 0.68, 1.0)
+
+	for area_p in areas_jogador_mao:
+		if not is_instance_valid(area_p) or not area_p.get_meta("na_mao", false):
+			continue
+		var sprite_p := area_p.get_meta("sprite", null) as Sprite2D
+		if sprite_p == null:
+			continue
+		var eh_troca_selecionada: bool = (aguard_bot and area_p == area_troca)
+		if destacar_jogador or eh_troca_selecionada or area_p == carta_selecionada_area:
+			sprite_p.modulate = cor_alvo
+		else:
+			sprite_p.modulate = Color.WHITE
+
+	for area_b in areas_bot:
+		if not is_instance_valid(area_b):
+			continue
+		var sprite_b := area_b.get_meta("sprite", null) as Sprite2D
+		if sprite_b == null:
+			continue
+		sprite_b.modulate = cor_alvo if destacar_bot else Color.WHITE
 
 
 func atualizar_painel_truco_bot() -> void:
@@ -695,8 +1057,17 @@ func atualizar_painel_truco_bot() -> void:
 		return
 
 	var valor_proposto: int = 3 * nivel_truco_proposto
+	if is_instance_valid(label_titulo_truco_bot):
+		label_titulo_truco_bot.text = "BOT PEDIU %s! (%d pts)" % [obter_nome_nivel_truco(nivel_truco_proposto), valor_proposto]
 	botao_aceitar_truco.text = "ACEITAR (%d pts)" % valor_proposto
 	botao_recusar_truco.text = "RECUSAR (%d %s)" % [ponto, "pt" if ponto == 1 else "pts"]
+	if is_instance_valid(botao_aumentar_truco):
+		var pode_aumentar: bool = nivel_truco_proposto < 4 and not animando_truco
+		botao_aumentar_truco.visible = nivel_truco_proposto < 4
+		botao_aumentar_truco.disabled = not pode_aumentar
+		if nivel_truco_proposto < 4:
+			var prox: int = nivel_truco_proposto + 1
+			botao_aumentar_truco.text = "AUMENTAR P/ %s (%d pts)" % [obter_nome_nivel_truco(prox), 3 * prox]
 
 	painel_truco_bot.reset_size()
 	var tamanho: Vector2 = painel_truco_bot.get_combined_minimum_size()
@@ -721,25 +1092,7 @@ func atualizar_painel_mao_de_onze() -> void:
 
 
 func _centralizar_textura(textura: Texture2D) -> Texture2D:
-	if textura == null:
-		return null
-	var img = textura.get_image()
-	if img == null:
-		return textura
-	if img.is_compressed():
-		img.decompress()
-	if img.get_format() != Image.FORMAT_RGBA8:
-		img.convert(Image.FORMAT_RGBA8)
-	var usado: Rect2i = img.get_used_rect()
-	if usado.size.x <= 0 or usado.size.y <= 0:
-		return textura
-	var destino := Image.create_empty(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8)
-	var offset := Vector2i(
-		floori((img.get_width() - usado.size.x) * 0.5),
-		floori((img.get_height() - usado.size.y) * 0.5)
-	)
-	destino.blit_rect(img, usado, offset)
-	return ImageTexture.create_from_image(destino)
+	return Globais.recortar_textura_centralizada(textura, 0.06)
 
 
 func atualizar_botao_truco() -> void:
@@ -769,8 +1122,8 @@ func atualizar_botao_truco() -> void:
 				tex_normal = load("res://sprites/GUI/BotaoTruco/Botao12AntesdeApertar.png")
 				tex_pressed = load("res://sprites/GUI/BotaoTruco/Botao12Apertado.png")
 
-		tex_normal = _centralizar_textura(tex_normal)
-		tex_pressed = _centralizar_textura(tex_pressed)
+		tex_normal = Globais.recortar_textura_centralizada(tex_normal, 0.06)
+		tex_pressed = Globais.recortar_textura_centralizada(tex_pressed, 0.06)
 		var mascara: BitMap = Globais.criar_mascara_alpha(tex_normal)
 
 		cache_truco[nivel] = {
@@ -784,10 +1137,22 @@ func atualizar_botao_truco() -> void:
 	BotaoTruco.texture_hover = dados["normal"]
 	BotaoTruco.texture_pressed = dados["pressed"]
 	BotaoTruco.texture_disabled = dados["normal"]
-	BotaoTruco.texture_click_mask = dados["mask"]
+	BotaoTruco.texture_click_mask = null if Globais.eh_dispositivo_touch() else dados["mask"]
 
 	BotaoTruco.disabled = not pode_jogador_trucar()
 	BotaoTruco.modulate = Color.WHITE if not BotaoTruco.disabled else Color(0.6, 0.6, 0.6, 0.85)
+
+	if is_instance_valid(label_truco):
+		if mao_de_ferro or pponto >= 11 or bponto >= 11:
+			label_truco.text = "BLOQUEADO"
+			label_truco.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8, 0.85))
+		elif nivel_exibido >= 4:
+			label_truco.text = "DOZE (12)"
+			label_truco.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85, 0.85))
+		else:
+			var proximo: int = nivel_exibido + 1
+			label_truco.text = "%s (%d)" % [obter_nome_nivel_truco(proximo), 3 * proximo]
+			label_truco.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42, 1.0) if not BotaoTruco.disabled else Color(0.75, 0.75, 0.8, 0.8))
 
 
 func criar_placar() -> void:
@@ -817,9 +1182,26 @@ func atualizar_placar() -> void:
 
 
 func criar_status_label() -> void:
+	painel_status = PanelContainer.new()
+	painel_status.position = Vector2(260, 16)
+	painel_status.size = Vector2(1120, 68)
+	painel_status.z_index = 6
+	painel_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = Color(0.07, 0.07, 0.10, 0.88)
+	estilo.border_color = Color(0.95, 0.78, 0.3, 0.92)
+	estilo.set_border_width_all(2)
+	estilo.set_corner_radius_all(12)
+	estilo.content_margin_left = 18.0
+	estilo.content_margin_right = 18.0
+	estilo.content_margin_top = 6.0
+	estilo.content_margin_bottom = 6.0
+	painel_status.add_theme_stylebox_override("panel", estilo)
+
 	status_label = Label.new()
-	status_label.position = Vector2(260, 22)
-	status_label.size = Vector2(1400, 76)
+	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -827,8 +1209,36 @@ func criar_status_label() -> void:
 	status_label.add_theme_font_size_override("font_size", 24)
 	status_label.add_theme_color_override("font_color", Color.WHITE)
 	status_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	status_label.add_theme_constant_override("outline_size", 6)
-	add_child(status_label)
+	status_label.add_theme_constant_override("outline_size", 4)
+	painel_status.add_child(status_label)
+	add_child(painel_status)
+
+
+func criar_dica_carta() -> void:
+	painel_dica_carta = PanelContainer.new()
+	painel_dica_carta.visible = false
+	painel_dica_carta.z_index = 14
+	painel_dica_carta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = Color(0.10, 0.36, 0.16, 0.95)
+	estilo.border_color = Color(0.45, 0.95, 0.55, 1.0)
+	estilo.set_border_width_all(2)
+	estilo.set_corner_radius_all(8)
+	estilo.content_margin_left = 12.0
+	estilo.content_margin_right = 12.0
+	estilo.content_margin_top = 4.0
+	estilo.content_margin_bottom = 4.0
+	painel_dica_carta.add_theme_stylebox_override("panel", estilo)
+
+	label_dica_carta = Label.new()
+	label_dica_carta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label_dica_carta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label_dica_carta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label_dica_carta.add_theme_font_size_override("font_size", 22)
+	label_dica_carta.add_theme_color_override("font_color", Color.WHITE)
+	painel_dica_carta.add_child(label_dica_carta)
+	add_child(painel_dica_carta)
 
 
 func criar_valor_mao() -> void:
@@ -886,7 +1296,9 @@ func atualizar_valor_mao() -> void:
 	var tamanho: Vector2 = painel_valor_mao.get_combined_minimum_size()
 	painel_valor_mao.size = tamanho
 	var layout_v: Dictionary = _obter_layout()
-	painel_valor_mao.position = Vector2(float(layout_v["pos_valor_x"]) - tamanho.x * 0.5, float(layout_v["pos_valor_y"]))
+	var vp_v: Vector2 = layout_v["vp"]
+	var vx_v: float = clampf(float(layout_v["pos_valor_x"]) - tamanho.x * 0.5, 20.0, maxf(20.0, vp_v.x - tamanho.x - 20.0))
+	painel_valor_mao.position = Vector2(vx_v, float(layout_v["pos_valor_y"]))
 
 
 func criar_menu_pausa() -> void:
@@ -916,62 +1328,76 @@ func criar_menu_pausa() -> void:
 
 	var centro := CenterContainer.new()
 	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(centro)
 
-	var painel := PanelContainer.new()
+	painel_pausa = PanelContainer.new()
 	var estilo := StyleBoxFlat.new()
 	estilo.bg_color = Color(0.08, 0.08, 0.1, 0.96)
 	estilo.border_color = Color(0.95, 0.78, 0.3, 0.95)
 	estilo.set_border_width_all(2)
 	estilo.set_corner_radius_all(12)
-	estilo.content_margin_left = 28.0
-	estilo.content_margin_right = 28.0
+	estilo.content_margin_left = 26.0
+	estilo.content_margin_right = 26.0
 	estilo.content_margin_top = 24.0
 	estilo.content_margin_bottom = 24.0
-	painel.add_theme_stylebox_override("panel", estilo)
-	centro.add_child(painel)
+	painel_pausa.add_theme_stylebox_override("panel", estilo)
+	centro.add_child(painel_pausa)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 14)
-	painel.add_child(vbox)
+	scroll_pausa = ScrollContainer.new()
+	scroll_pausa.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll_pausa.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	painel_pausa.add_child(scroll_pausa)
 
-	var titulo := Label.new()
-	titulo.text = "PAUSA"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 34)
-	titulo.add_theme_color_override("font_color", Color(0.95, 0.78, 0.3, 1.0))
-	vbox.add_child(titulo)
+	vbox_pausa = VBoxContainer.new()
+	vbox_pausa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox_pausa.add_theme_constant_override("separation", 16)
+	scroll_pausa.add_child(vbox_pausa)
+	var vbox: VBoxContainer = vbox_pausa
+
+	titulo_pausa = Label.new()
+	titulo_pausa.text = "PAUSA"
+	titulo_pausa.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo_pausa.add_theme_font_size_override("font_size", 34)
+	titulo_pausa.add_theme_color_override("font_color", Color(0.95, 0.78, 0.3, 1.0))
+	vbox.add_child(titulo_pausa)
+
+	var bloco_vol := VBoxContainer.new()
+	bloco_vol.add_theme_constant_override("separation", 8)
+	vbox.add_child(bloco_vol)
 
 	var linha_vol := HBoxContainer.new()
 	linha_vol.add_theme_constant_override("separation", 12)
-	vbox.add_child(linha_vol)
+	bloco_vol.add_child(linha_vol)
 
-	var lbl_vol := Label.new()
-	lbl_vol.text = "Volume:"
-	lbl_vol.add_theme_font_size_override("font_size", 20)
-	lbl_vol.add_theme_color_override("font_color", Color.WHITE)
-	linha_vol.add_child(lbl_vol)
+	lbl_vol_pausa_titulo = Label.new()
+	lbl_vol_pausa_titulo.text = "Volume da Música"
+	lbl_vol_pausa_titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl_vol_pausa_titulo.add_theme_font_size_override("font_size", 20)
+	lbl_vol_pausa_titulo.add_theme_color_override("font_color", Color.WHITE)
+	linha_vol.add_child(lbl_vol_pausa_titulo)
+
+	label_volume_pausa = Label.new()
+	label_volume_pausa.custom_minimum_size = Vector2(78, 0)
+	label_volume_pausa.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label_volume_pausa.add_theme_font_size_override("font_size", 20)
+	label_volume_pausa.add_theme_color_override("font_color", Color(0.95, 0.78, 0.3, 1.0))
+	linha_vol.add_child(label_volume_pausa)
+	_atualizar_label_volume_pausa()
 
 	slider_volume_pausa = HSlider.new()
 	slider_volume_pausa.min_value = 0.0
 	slider_volume_pausa.max_value = 1.0
 	slider_volume_pausa.step = 0.05
-	slider_volume_pausa.custom_minimum_size = Vector2(210, 28)
+	slider_volume_pausa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider_volume_pausa.value = Globais.volume_musica
 	slider_volume_pausa.value_changed.connect(func(v: float):
 		Globais.volume_musica = v
 		Globais.aplicar_volume_musica(musica)
 		_atualizar_label_volume_pausa()
 	)
-	linha_vol.add_child(slider_volume_pausa)
-
-	label_volume_pausa = Label.new()
-	label_volume_pausa.custom_minimum_size = Vector2(56, 0)
-	label_volume_pausa.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label_volume_pausa.add_theme_font_size_override("font_size", 20)
-	label_volume_pausa.add_theme_color_override("font_color", Color.WHITE)
-	linha_vol.add_child(label_volume_pausa)
-	_atualizar_label_volume_pausa()
+	Globais.estilizar_slider(slider_volume_pausa, Globais.eh_modo_mobile())
+	bloco_vol.add_child(slider_volume_pausa)
 
 	check_mudo_pausa = CheckButton.new()
 	check_mudo_pausa.text = "Silenciar música"
@@ -982,38 +1408,44 @@ func criar_menu_pausa() -> void:
 		Globais.musica_mutada = ativado
 		Globais.aplicar_volume_musica(musica)
 	)
-	Globais.estilizar_switch(check_mudo_pausa)
+	Globais.estilizar_switch(check_mudo_pausa, Globais.eh_modo_mobile())
 	vbox.add_child(check_mudo_pausa)
+
+	var bloco_vol_sfx := VBoxContainer.new()
+	bloco_vol_sfx.add_theme_constant_override("separation", 8)
+	vbox.add_child(bloco_vol_sfx)
 
 	var linha_vol_sfx := HBoxContainer.new()
 	linha_vol_sfx.add_theme_constant_override("separation", 12)
-	vbox.add_child(linha_vol_sfx)
+	bloco_vol_sfx.add_child(linha_vol_sfx)
 
-	var lbl_vol_sfx := Label.new()
-	lbl_vol_sfx.text = "Volume Efeitos:"
-	lbl_vol_sfx.add_theme_font_size_override("font_size", 20)
-	lbl_vol_sfx.add_theme_color_override("font_color", Color.WHITE)
-	linha_vol_sfx.add_child(lbl_vol_sfx)
+	lbl_vol_sfx_pausa_titulo = Label.new()
+	lbl_vol_sfx_pausa_titulo.text = "Volume dos Efeitos"
+	lbl_vol_sfx_pausa_titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl_vol_sfx_pausa_titulo.add_theme_font_size_override("font_size", 20)
+	lbl_vol_sfx_pausa_titulo.add_theme_color_override("font_color", Color.WHITE)
+	linha_vol_sfx.add_child(lbl_vol_sfx_pausa_titulo)
+
+	label_volume_sfx_pausa = Label.new()
+	label_volume_sfx_pausa.custom_minimum_size = Vector2(78, 0)
+	label_volume_sfx_pausa.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label_volume_sfx_pausa.add_theme_font_size_override("font_size", 20)
+	label_volume_sfx_pausa.add_theme_color_override("font_color", Color(0.95, 0.78, 0.3, 1.0))
+	linha_vol_sfx.add_child(label_volume_sfx_pausa)
+	_atualizar_label_volume_sfx_pausa()
 
 	slider_volume_sfx_pausa = HSlider.new()
 	slider_volume_sfx_pausa.min_value = 0.0
 	slider_volume_sfx_pausa.max_value = 1.0
 	slider_volume_sfx_pausa.step = 0.05
-	slider_volume_sfx_pausa.custom_minimum_size = Vector2(210, 28)
+	slider_volume_sfx_pausa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider_volume_sfx_pausa.value = Globais.volume_sfx
 	slider_volume_sfx_pausa.value_changed.connect(func(v: float):
 		Globais.volume_sfx = v
 		_atualizar_label_volume_sfx_pausa()
 	)
-	linha_vol_sfx.add_child(slider_volume_sfx_pausa)
-
-	label_volume_sfx_pausa = Label.new()
-	label_volume_sfx_pausa.custom_minimum_size = Vector2(56, 0)
-	label_volume_sfx_pausa.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label_volume_sfx_pausa.add_theme_font_size_override("font_size", 20)
-	label_volume_sfx_pausa.add_theme_color_override("font_color", Color.WHITE)
-	linha_vol_sfx.add_child(label_volume_sfx_pausa)
-	_atualizar_label_volume_sfx_pausa()
+	Globais.estilizar_slider(slider_volume_sfx_pausa, Globais.eh_modo_mobile())
+	bloco_vol_sfx.add_child(slider_volume_sfx_pausa)
 
 	check_mudo_sfx_pausa = CheckButton.new()
 	check_mudo_sfx_pausa.text = "Silenciar efeitos"
@@ -1024,7 +1456,7 @@ func criar_menu_pausa() -> void:
 		if not ativado:
 			Globais.tocar_sfx("menu_select")
 	)
-	Globais.estilizar_switch(check_mudo_sfx_pausa)
+	Globais.estilizar_switch(check_mudo_sfx_pausa, Globais.eh_modo_mobile())
 	vbox.add_child(check_mudo_sfx_pausa)
 
 	check_tela_cheia_pausa = CheckButton.new()
@@ -1035,66 +1467,70 @@ func criar_menu_pausa() -> void:
 		Globais.tocar_sfx("menu_select")
 		Globais.alternar_tela_cheia(ativado)
 	)
-	Globais.estilizar_switch(check_tela_cheia_pausa)
+	Globais.estilizar_switch(check_tela_cheia_pausa, Globais.eh_modo_mobile())
 	vbox.add_child(check_tela_cheia_pausa)
 
-	var btn_continuar := Button.new()
-	btn_continuar.text = "CONTINUAR"
-	btn_continuar.custom_minimum_size = Vector2(300, 48)
-	btn_continuar.add_theme_font_size_override("font_size", 22)
-	btn_continuar.add_theme_color_override("font_color", Color.WHITE)
-	btn_continuar.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.16, 0.52, 0.24), Color(0.32, 0.85, 0.42)))
-	btn_continuar.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.22, 0.64, 0.31), Color(0.42, 0.95, 0.52)))
-	btn_continuar.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.12, 0.40, 0.18), Color(0.32, 0.85, 0.42)))
-	btn_continuar.pressed.connect(alternar_pausa.bind(false))
-	vbox.add_child(btn_continuar)
+	btn_continuar_pausa = Button.new()
+	btn_continuar_pausa.text = "CONTINUAR"
+	btn_continuar_pausa.custom_minimum_size = Vector2(300, 48)
+	btn_continuar_pausa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_continuar_pausa.add_theme_font_size_override("font_size", 22)
+	btn_continuar_pausa.add_theme_color_override("font_color", Color.WHITE)
+	btn_continuar_pausa.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.16, 0.52, 0.24), Color(0.32, 0.85, 0.42)))
+	btn_continuar_pausa.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.22, 0.64, 0.31), Color(0.42, 0.95, 0.52)))
+	btn_continuar_pausa.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.12, 0.40, 0.18), Color(0.32, 0.85, 0.42)))
+	btn_continuar_pausa.pressed.connect(alternar_pausa.bind(false))
+	vbox.add_child(btn_continuar_pausa)
 
-	var btn_reiniciar := Button.new()
-	btn_reiniciar.text = "REINICIAR PARTIDA"
-	btn_reiniciar.custom_minimum_size = Vector2(300, 48)
-	btn_reiniciar.add_theme_font_size_override("font_size", 20)
-	btn_reiniciar.add_theme_color_override("font_color", Color.WHITE)
-	btn_reiniciar.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.22, 0.32, 0.52), Color(0.45, 0.65, 0.95)))
-	btn_reiniciar.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.28, 0.40, 0.65), Color(0.55, 0.75, 1.0)))
-	btn_reiniciar.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.16, 0.24, 0.40), Color(0.45, 0.65, 0.95)))
-	btn_reiniciar.pressed.connect(func():
+	btn_reiniciar_pausa = Button.new()
+	btn_reiniciar_pausa.text = "REINICIAR PARTIDA"
+	btn_reiniciar_pausa.custom_minimum_size = Vector2(300, 48)
+	btn_reiniciar_pausa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_reiniciar_pausa.add_theme_font_size_override("font_size", 20)
+	btn_reiniciar_pausa.add_theme_color_override("font_color", Color.WHITE)
+	btn_reiniciar_pausa.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.22, 0.32, 0.52), Color(0.45, 0.65, 0.95)))
+	btn_reiniciar_pausa.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.28, 0.40, 0.65), Color(0.55, 0.75, 1.0)))
+	btn_reiniciar_pausa.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.16, 0.24, 0.40), Color(0.45, 0.65, 0.95)))
+	btn_reiniciar_pausa.pressed.connect(func():
 		Globais.tocar_sfx("jogo_iniciar")
 		get_tree().paused = false
 		get_tree().reload_current_scene()
 	)
-	vbox.add_child(btn_reiniciar)
+	vbox.add_child(btn_reiniciar_pausa)
 
-	var btn_trocar_poder := Button.new()
-	btn_trocar_poder.text = "TROCAR PODER"
-	btn_trocar_poder.custom_minimum_size = Vector2(300, 48)
-	btn_trocar_poder.add_theme_font_size_override("font_size", 20)
-	btn_trocar_poder.add_theme_color_override("font_color", Color.WHITE)
-	btn_trocar_poder.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.55, 0.38, 0.12), Color(0.95, 0.72, 0.25)))
-	btn_trocar_poder.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.68, 0.48, 0.16), Color(1.0, 0.82, 0.35)))
-	btn_trocar_poder.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.42, 0.28, 0.08), Color(0.95, 0.72, 0.25)))
-	btn_trocar_poder.pressed.connect(func():
+	btn_trocar_poder_pausa = Button.new()
+	btn_trocar_poder_pausa.text = "TROCAR PODER"
+	btn_trocar_poder_pausa.custom_minimum_size = Vector2(300, 48)
+	btn_trocar_poder_pausa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_trocar_poder_pausa.add_theme_font_size_override("font_size", 20)
+	btn_trocar_poder_pausa.add_theme_color_override("font_color", Color.WHITE)
+	btn_trocar_poder_pausa.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.55, 0.38, 0.12), Color(0.95, 0.72, 0.25)))
+	btn_trocar_poder_pausa.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.68, 0.48, 0.16), Color(1.0, 0.82, 0.35)))
+	btn_trocar_poder_pausa.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.42, 0.28, 0.08), Color(0.95, 0.72, 0.25)))
+	btn_trocar_poder_pausa.pressed.connect(func():
 		Globais.tocar_sfx("menu_select")
 		Globais.resetar_poderes()
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://poderes.tscn")
 	)
-	vbox.add_child(btn_trocar_poder)
+	vbox.add_child(btn_trocar_poder_pausa)
 
-	var btn_menu := Button.new()
-	btn_menu.text = "MENU PRINCIPAL"
-	btn_menu.custom_minimum_size = Vector2(300, 48)
-	btn_menu.add_theme_font_size_override("font_size", 20)
-	btn_menu.add_theme_color_override("font_color", Color.WHITE)
-	btn_menu.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.16, 0.16), Color(0.95, 0.35, 0.35)))
-	btn_menu.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
-	btn_menu.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
-	btn_menu.pressed.connect(func():
+	btn_menu_pausa = Button.new()
+	btn_menu_pausa.text = "MENU PRINCIPAL"
+	btn_menu_pausa.custom_minimum_size = Vector2(300, 48)
+	btn_menu_pausa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_menu_pausa.add_theme_font_size_override("font_size", 20)
+	btn_menu_pausa.add_theme_color_override("font_color", Color.WHITE)
+	btn_menu_pausa.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.16, 0.16), Color(0.95, 0.35, 0.35)))
+	btn_menu_pausa.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
+	btn_menu_pausa.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
+	btn_menu_pausa.pressed.connect(func():
 		Globais.tocar_sfx("menu_back")
 		Globais.resetar_poderes()
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://menu.tscn")
 	)
-	vbox.add_child(btn_menu)
+	vbox.add_child(btn_menu_pausa)
 
 
 func _atualizar_label_volume_pausa() -> void:
@@ -1114,6 +1550,7 @@ func alternar_pausa(fechando_com_back: bool = false) -> void:
 	menu_pausa_aberto = not menu_pausa_aberto
 	get_tree().paused = menu_pausa_aberto
 	if menu_pausa_aberto:
+		_limpar_selecao_carta()
 		Globais.tocar_sfx("menu_select")
 		if is_instance_valid(slider_volume_pausa):
 			slider_volume_pausa.value = Globais.volume_musica
@@ -1150,7 +1587,7 @@ func criar_tela_fim_partida() -> void:
 	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(centro)
 
-	var painel := PanelContainer.new()
+	painel_fim_partida = PanelContainer.new()
 	var estilo := StyleBoxFlat.new()
 	estilo.bg_color = Color(0.08, 0.08, 0.1, 0.96)
 	estilo.border_color = Color(0.95, 0.78, 0.3, 0.95)
@@ -1160,12 +1597,12 @@ func criar_tela_fim_partida() -> void:
 	estilo.content_margin_right = 34.0
 	estilo.content_margin_top = 28.0
 	estilo.content_margin_bottom = 28.0
-	painel.add_theme_stylebox_override("panel", estilo)
-	centro.add_child(painel)
+	painel_fim_partida.add_theme_stylebox_override("panel", estilo)
+	centro.add_child(painel_fim_partida)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 16)
-	painel.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 18)
+	painel_fim_partida.add_child(vbox)
 
 	label_titulo_fim = Label.new()
 	label_titulo_fim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1178,49 +1615,52 @@ func criar_tela_fim_partida() -> void:
 	label_placar_fim.add_theme_color_override("font_color", Color.WHITE)
 	vbox.add_child(label_placar_fim)
 
-	var btn_jogar_novamente := Button.new()
-	btn_jogar_novamente.text = "JOGAR NOVAMENTE"
-	btn_jogar_novamente.custom_minimum_size = Vector2(320, 52)
-	btn_jogar_novamente.add_theme_font_size_override("font_size", 22)
-	btn_jogar_novamente.add_theme_color_override("font_color", Color.WHITE)
-	btn_jogar_novamente.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.16, 0.52, 0.24), Color(0.32, 0.85, 0.42)))
-	btn_jogar_novamente.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.22, 0.64, 0.31), Color(0.42, 0.95, 0.52)))
-	btn_jogar_novamente.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.12, 0.40, 0.18), Color(0.32, 0.85, 0.42)))
-	btn_jogar_novamente.pressed.connect(func():
+	btn_jogar_novamente_fim = Button.new()
+	btn_jogar_novamente_fim.text = "JOGAR NOVAMENTE"
+	btn_jogar_novamente_fim.custom_minimum_size = Vector2(320, 52)
+	btn_jogar_novamente_fim.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_jogar_novamente_fim.add_theme_font_size_override("font_size", 22)
+	btn_jogar_novamente_fim.add_theme_color_override("font_color", Color.WHITE)
+	btn_jogar_novamente_fim.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.16, 0.52, 0.24), Color(0.32, 0.85, 0.42)))
+	btn_jogar_novamente_fim.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.22, 0.64, 0.31), Color(0.42, 0.95, 0.52)))
+	btn_jogar_novamente_fim.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.12, 0.40, 0.18), Color(0.32, 0.85, 0.42)))
+	btn_jogar_novamente_fim.pressed.connect(func():
 		Globais.tocar_sfx("jogo_iniciar")
 		get_tree().reload_current_scene()
 	)
-	vbox.add_child(btn_jogar_novamente)
+	vbox.add_child(btn_jogar_novamente_fim)
 
-	var btn_trocar_poder := Button.new()
-	btn_trocar_poder.text = "TROCAR PODER"
-	btn_trocar_poder.custom_minimum_size = Vector2(320, 52)
-	btn_trocar_poder.add_theme_font_size_override("font_size", 22)
-	btn_trocar_poder.add_theme_color_override("font_color", Color.WHITE)
-	btn_trocar_poder.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.55, 0.38, 0.12), Color(0.95, 0.72, 0.25)))
-	btn_trocar_poder.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.68, 0.48, 0.16), Color(1.0, 0.82, 0.35)))
-	btn_trocar_poder.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.42, 0.28, 0.08), Color(0.95, 0.72, 0.25)))
-	btn_trocar_poder.pressed.connect(func():
+	btn_trocar_poder_fim = Button.new()
+	btn_trocar_poder_fim.text = "TROCAR PODER"
+	btn_trocar_poder_fim.custom_minimum_size = Vector2(320, 52)
+	btn_trocar_poder_fim.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_trocar_poder_fim.add_theme_font_size_override("font_size", 22)
+	btn_trocar_poder_fim.add_theme_color_override("font_color", Color.WHITE)
+	btn_trocar_poder_fim.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.55, 0.38, 0.12), Color(0.95, 0.72, 0.25)))
+	btn_trocar_poder_fim.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.68, 0.48, 0.16), Color(1.0, 0.82, 0.35)))
+	btn_trocar_poder_fim.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.42, 0.28, 0.08), Color(0.95, 0.72, 0.25)))
+	btn_trocar_poder_fim.pressed.connect(func():
 		Globais.tocar_sfx("menu_select")
 		Globais.resetar_poderes()
 		get_tree().change_scene_to_file("res://poderes.tscn")
 	)
-	vbox.add_child(btn_trocar_poder)
+	vbox.add_child(btn_trocar_poder_fim)
 
-	var btn_menu := Button.new()
-	btn_menu.text = "MENU PRINCIPAL"
-	btn_menu.custom_minimum_size = Vector2(320, 52)
-	btn_menu.add_theme_font_size_override("font_size", 22)
-	btn_menu.add_theme_color_override("font_color", Color.WHITE)
-	btn_menu.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.16, 0.16), Color(0.95, 0.35, 0.35)))
-	btn_menu.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
-	btn_menu.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
-	btn_menu.pressed.connect(func():
+	btn_menu_fim = Button.new()
+	btn_menu_fim.text = "MENU PRINCIPAL"
+	btn_menu_fim.custom_minimum_size = Vector2(320, 52)
+	btn_menu_fim.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_menu_fim.add_theme_font_size_override("font_size", 22)
+	btn_menu_fim.add_theme_color_override("font_color", Color.WHITE)
+	btn_menu_fim.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.16, 0.16), Color(0.95, 0.35, 0.35)))
+	btn_menu_fim.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.22, 0.22), Color(0.95, 0.35, 0.35)))
+	btn_menu_fim.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
+	btn_menu_fim.pressed.connect(func():
 		Globais.tocar_sfx("menu_back")
 		Globais.resetar_poderes()
 		get_tree().change_scene_to_file("res://menu.tscn")
 	)
-	vbox.add_child(btn_menu)
+	vbox.add_child(btn_menu_fim)
 
 
 func mostrar_tela_fim_partida(jogador_venceu: bool) -> void:
@@ -1270,6 +1710,8 @@ func turno() -> void:
 	var escala_bot: Vector2 = layout["escala_bot"]
 
 	var tex_verso: Texture2D = load("res://sprites/cartas/Verso.png")
+	areas_jogador_mao.clear()
+	_limpar_selecao_carta()
 	var areas_jogador: Array[Area2D] = []
 
 	# Cartas do jogador
@@ -1307,6 +1749,7 @@ func turno() -> void:
 		area.mouse_exited.connect(_on_carta_jogador_hover.bind(area, false))
 		container_rodada.add_child(area)
 		areas_jogador.append(area)
+		areas_jogador_mao.append(area)
 
 	# Cartas do bot
 	for j in range(3):
@@ -1351,6 +1794,7 @@ func turno() -> void:
 		animando_distribuicao = false
 		return
 	animando_distribuicao = false
+	reorganizar_layout()
 
 	if mao_de_ferro:
 		Globais.tocar_sfx("trovao")
@@ -1364,7 +1808,7 @@ func turno() -> void:
 	elif pponto == 11 and bponto < 11:
 		decidindo_mao_de_onze = true
 		atualizar_controles()
-		status_label.text = "Mão de Onze! Veja suas cartas: jogue valendo 3 pontos ou corra entregando 1."
+		status_label.text = "Mão de Onze! Veja suas cartas: jogue (3 pts) ou corra (1 pt)."
 	elif bponto == 11 and pponto < 11:
 		processar_mao_de_onze_bot()
 	else:
@@ -1491,8 +1935,11 @@ func animar_distribuicao_baralho(areas_jogador: Array[Area2D], areas_bot_mao: Ar
 
 func obter_posicao_carta_mesa(ordem_na_vaza: int) -> Vector2:
 	var layout: Dictionary = _obter_layout()
-	var deslocamento_x: float = 0.0 if ordem_na_vaza == 1 else float(layout["mesa_dx"])
-	return Vector2(float(layout["mesa_x_base"]) + float(vaza_atual) * float(layout["mesa_esp"]) + deslocamento_x, float(layout["y_mesa"]))
+	var sinal: float = -0.5 if ordem_na_vaza == 1 else 0.5
+	return Vector2(
+		float(layout["mesa_x_base"]) + float(vaza_atual) * float(layout["mesa_esp"]) + float(layout["mesa_dx"]) * sinal,
+		float(layout["y_mesa"]) + float(layout["mesa_dy"]) * sinal
+	)
 
 
 func agendar_jogada_bot(atraso: float = 0.9, permitir_truco: bool = true) -> void:
@@ -1525,10 +1972,8 @@ func checar() -> int:
 		wel_sprite.texture = load("res://sprites/PlaceHolders/Emp.png")
 
 	var layout_w: Dictionary = _obter_layout()
-	if layout_w["retrato"]:
-		wel_sprite.position = Vector2(float(layout_w["wel_x_base"]) + float(vaza_atual) * float(layout_w["wel_esp"]), float(layout_w["y_wel"]))
-	else:
-		wel_sprite.position = Vector2(float(layout_w["wel_x_base"]) + float(vaza_atual + 1) * float(layout_w["wel_esp"]), float(layout_w["y_wel"]))
+	wel_sprite.position = Vector2(float(layout_w["wel_x_base"]) + float(vaza_atual) * float(layout_w["wel_esp"]), float(layout_w["y_wel"]))
+	wel_sprite.scale = layout_w["escala_wel"]
 	wel_sprite.set_meta("wel_vaza_idx", vaza_atual)
 
 	if vaza_atual == 0 and primeiramao == 0:
@@ -1650,6 +2095,7 @@ func winner() -> void:
 
 func cabo() -> void:
 	rodfim = true
+	_limpar_selecao_carta()
 	animando_distribuicao = false
 	animando_jogada = false
 	_efeito_truco_id += 1
@@ -1675,35 +2121,24 @@ func cabo() -> void:
 		return
 
 	var tex_seta: Texture2D = load("res://sprites/GUI/SetaProxRodada.png")
-	botaoproxrodada = TextureButton.new()
-	botaoproxrodada.texture_normal = tex_seta
-	botaoproxrodada.texture_hover = tex_seta
-	botaoproxrodada.texture_pressed = tex_seta
-	botaoproxrodada.texture_click_mask = Globais.criar_mascara_alpha(tex_seta)
+	botaoproxrodada = Button.new()
+	botaoproxrodada.text = "PRÓXIMA MÃO"
+	botaoproxrodada.icon = tex_seta
+	botaoproxrodada.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	botaoproxrodada.expand_icon = true
+	botaoproxrodada.add_theme_constant_override("h_separation", 18)
+	botaoproxrodada.z_index = 12
 	botaoproxrodada.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	botaoproxrodada.ignore_texture_size = true
-	botaoproxrodada.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	botaoproxrodada.add_theme_color_override("font_color", Color.WHITE)
+	botaoproxrodada.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.14, 0.44, 0.24, 0.96), Color(0.95, 0.78, 0.3, 0.98)))
+	botaoproxrodada.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.20, 0.56, 0.30, 0.98), Color(1.0, 0.88, 0.42, 1.0)))
+	botaoproxrodada.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.10, 0.32, 0.18, 0.98), Color(0.95, 0.78, 0.3, 0.98)))
 	var layout_p: Dictionary = _obter_layout()
 	botaoproxrodada.size = layout_p["size_prox"]
 	botaoproxrodada.position = layout_p["pos_prox"]
-	botaoproxrodada.tooltip_text = "Próxima rodada"
+	botaoproxrodada.add_theme_font_size_override("font_size", int(layout_p["font_prox"]))
+	botaoproxrodada.tooltip_text = "Próxima mão"
 	botaoproxrodada.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	botaoproxrodada.mouse_entered.connect(func():
-		if is_instance_valid(botaoproxrodada):
-			botaoproxrodada.self_modulate = Color(1.18, 1.18, 1.18, 1.0)
-	)
-	botaoproxrodada.mouse_exited.connect(func():
-		if is_instance_valid(botaoproxrodada):
-			botaoproxrodada.self_modulate = Color.WHITE
-	)
-	botaoproxrodada.button_down.connect(func():
-		if is_instance_valid(botaoproxrodada):
-			botaoproxrodada.self_modulate = Color(0.82, 0.82, 0.82, 1.0)
-	)
-	botaoproxrodada.button_up.connect(func():
-		if is_instance_valid(botaoproxrodada):
-			botaoproxrodada.self_modulate = Color(1.18, 1.18, 1.18, 1.0) if botaoproxrodada.is_hovered() else Color.WHITE
-	)
 	botaoproxrodada.pressed.connect(proxrodada)
 
 	add_child(botaoproxrodada)
@@ -1720,6 +2155,7 @@ func proxrodada() -> void:
 	botaoproxrodada = null
 
 	Globais.resetar_poderes()
+	_limpar_selecao_carta()
 	animando_poder = false
 	animando_distribuicao = false
 	animando_jogada = false
@@ -1751,6 +2187,7 @@ func proxrodada() -> void:
 	decidindo_mao_de_onze = false
 	mao_de_ferro = false
 
+	areas_jogador_mao.clear()
 	areas_bot.clear()
 	cartas_bot.clear()
 	sprites_bot.clear()
@@ -1773,7 +2210,7 @@ func carta_clicada(
 	_shape_idx: int,
 	area: Area2D
 ) -> void:
-	if rodfim or fim_de_partida or menu_pausa_aberto or animando_poder or animando_distribuicao or animando_jogada or bot_pensando or decidindo_mao_de_onze:
+	if rodfim or fim_de_partida or menu_pausa_aberto or animando_poder or animando_distribuicao or animando_jogada or animando_truco or bot_pensando or decidindo_mao_de_onze:
 		return
 	if not event is InputEventMouseButton:
 		return
@@ -1789,6 +2226,7 @@ func carta_clicada(
 
 	# Poder 1: aumentar valor da carta do jogador
 	if Globais.arg_carta:
+		_limpar_selecao_carta()
 		var sprite_carta = area.get_meta("sprite") as Sprite2D
 		if sprite_carta == null:
 			return
@@ -1831,13 +2269,21 @@ func carta_clicada(
 
 	# Poder 2: selecionar carta do jogador para trocar com o bot
 	if Globais.arg_troca:
+		_limpar_selecao_carta()
 		carta_troca = carta
 		area_troca = area
 		aguard_bot = true
 		Globais.arg_troca = false
-		status_label.text = "Escolha uma carta do bot para trocar (ou clique no poder para cancelar)"
+		status_label.text = "Toque em uma carta do bot p/ trocar (ou poder p/ cancelar)."
 		atualizar_controles()
 		return
+
+	# Em dispositivos touch: 1º toque seleciona/eleva, 2º toque na mesma carta joga
+	if Globais.eh_dispositivo_touch():
+		if carta_selecionada_area != area:
+			_selecionar_carta_jogador(area)
+			return
+		_limpar_selecao_carta()
 
 	# Jogada normal (se houver truco pendente do bot, jogar uma carta aceita automaticamente)
 	var aceitou_truco_ao_jogar: bool = false
@@ -1884,6 +2330,73 @@ func carta_clicada(
 		agendar_jogada_bot(0.9, not aceitou_truco_ao_jogar)
 	else:
 		finalizar_vaza()
+
+
+func _selecionar_carta_jogador(area: Area2D) -> void:
+	if not is_instance_valid(area) or not area.get_meta("na_mao", false):
+		return
+	if is_instance_valid(carta_selecionada_area) and carta_selecionada_area != area:
+		_restaurar_visual_carta(carta_selecionada_area)
+
+	carta_selecionada_area = area
+	Globais.tocar_sfx("menu_select", 0.0, -8.0)
+
+	if area.has_meta("tween_hover"):
+		var tween_anterior = area.get_meta("tween_hover")
+		if tween_anterior is Tween and tween_anterior.is_valid():
+			tween_anterior.kill()
+
+	var y_base: float = float(area.get_meta("y_base", _obter_layout()["y_jogador"]))
+	var y_alvo: float = y_base - 36.0
+	area.z_index = 5
+	var tween: Tween = area.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(area, "position:y", y_alvo, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(area, "scale", Vector2(1.08, 1.08), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	area.set_meta("tween_hover", tween)
+
+	if is_instance_valid(painel_dica_carta) and is_instance_valid(label_dica_carta):
+		label_dica_carta.text = "TOQUE P/ ACEITAR" if truco_pendente_jogador else "TOQUE P/ JOGAR"
+		label_dica_carta.add_theme_font_size_override("font_size", 28 if Globais.eh_retrato() else 20)
+		painel_dica_carta.reset_size()
+		var tam_dica: Vector2 = painel_dica_carta.get_combined_minimum_size()
+		painel_dica_carta.size = tam_dica
+		var sprite_a := area.get_meta("sprite", null) as Sprite2D
+		var half_h: float = 120.0
+		if sprite_a != null and sprite_a.texture != null:
+			half_h = (sprite_a.texture.get_size().y * sprite_a.scale.y * 1.08) * 0.5
+		var vp: Vector2 = get_viewport_rect().size
+		var dx: float = clampf(area.position.x - tam_dica.x * 0.5, 16.0, maxf(16.0, vp.x - tam_dica.x - 16.0))
+		painel_dica_carta.position = Vector2(dx, maxf(16.0, y_alvo - half_h - tam_dica.y - 8.0))
+		painel_dica_carta.visible = true
+
+	_atualizar_destaque_alvos_poder()
+
+
+func _restaurar_visual_carta(area: Area2D) -> void:
+	if not is_instance_valid(area) or not area.get_meta("na_mao", false):
+		return
+	if area.has_meta("tween_hover"):
+		var tween_anterior = area.get_meta("tween_hover")
+		if tween_anterior is Tween and tween_anterior.is_valid():
+			tween_anterior.kill()
+	var y_base: float = float(area.get_meta("y_base", _obter_layout()["y_jogador"]))
+	area.z_index = 0
+	var tween: Tween = area.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(area, "position:y", y_base, 0.10).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(area, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	area.set_meta("tween_hover", tween)
+
+
+func _limpar_selecao_carta() -> void:
+	var anterior: Area2D = carta_selecionada_area
+	carta_selecionada_area = null
+	if is_instance_valid(painel_dica_carta):
+		painel_dica_carta.visible = false
+	if is_instance_valid(anterior) and anterior.get_meta("na_mao", false):
+		_restaurar_visual_carta(anterior)
+	_atualizar_destaque_alvos_poder()
 
 
 func _on_carta_jogador_hover(area: Area2D, entrou: bool) -> void:
@@ -2016,7 +2529,7 @@ func bot_carta_clicada(
 	_shape_idx: int,
 	area_bot: Area2D
 ) -> void:
-	if rodfim or fim_de_partida or menu_pausa_aberto or animando_poder or animando_distribuicao or animando_jogada or bot_pensando or decidindo_mao_de_onze or mao_de_ferro or truco_pendente_jogador or not vez_do_jogador:
+	if rodfim or fim_de_partida or menu_pausa_aberto or animando_poder or animando_distribuicao or animando_jogada or animando_truco or bot_pensando or decidindo_mao_de_onze or mao_de_ferro or truco_pendente_jogador or not vez_do_jogador:
 		return
 	if not aguard_bot and not Globais.arg_carta_bot and not Globais.arg_revelar:
 		return
@@ -2111,6 +2624,7 @@ func bot_carta_clicada(
 func trucar() -> void:
 	if not pode_jogador_trucar():
 		return
+	_limpar_selecao_carta()
 	if truco_pendente_jogador:
 		aumentar_truco_para_bot()
 		return
@@ -2267,13 +2781,8 @@ func animar_tremor_truco(nivel: int) -> float:
 
 
 func _texto_pedido_truco_bot(nivel: int) -> String:
-	var pode_aceitar_com_carta: bool = vez_do_jogador
-	var sufixo: String
-	if pode_aceitar_com_carta:
-		sufixo = "Aceite (ou jogue uma carta), aumente ou corra!" if nivel < 4 else "Aceite (ou jogue uma carta) ou corra!"
-	else:
-		sufixo = "Aceite, aumente ou corra!" if nivel < 4 else "Aceite ou corra!"
-	return "Bot pediu %s! Vale %d pontos. %s" % [obter_nome_nivel_truco(nivel), 3 * nivel, sufixo]
+	var sufixo: String = "Aceite, aumente ou corra!" if nivel < 4 else "Aceite ou corra!"
+	return "Bot pediu %s (%d pts)! %s" % [obter_nome_nivel_truco(nivel), 3 * nivel, sufixo]
 
 
 func aceitar_truco_bot() -> void:
@@ -2281,6 +2790,7 @@ func aceitar_truco_bot() -> void:
 		return
 
 	_tempo_ocioso_jogador = 0.0
+	_limpar_selecao_carta()
 	Globais.tocar_sfx("menu_select")
 	truco = nivel_truco_proposto
 	ponto = 3 * truco
@@ -2521,6 +3031,7 @@ func correr() -> void:
 	var caiu_no_blefe: bool = bot_perderia_mao(bot_lidera)
 
 	rodfim = true
+	_limpar_selecao_carta()
 	Globais.cancelar_poder()
 	aguard_bot = false
 	carta_troca = null
@@ -2565,6 +3076,7 @@ func usar_poder() -> void:
 		return
 
 	_tempo_ocioso_jogador = 0.0
+	_limpar_selecao_carta()
 	if Globais.poder_ativo() or aguard_bot:
 		Globais.tocar_sfx("menu_back")
 		Globais.cancelar_poder()
@@ -2579,13 +3091,13 @@ func usar_poder() -> void:
 	Globais.poder()
 	match Globais.poder_esc:
 		1:
-			status_label.text = "Escolha uma carta sua para aumentar +1 (ou clique no poder para cancelar)"
+			status_label.text = "Toque em uma carta sua (+1) ou no poder p/ cancelar."
 		2:
-			status_label.text = "Escolha uma carta sua para trocar com o bot (ou clique no poder para cancelar)"
+			status_label.text = "Toque em uma carta sua p/ trocar (ou poder p/ cancelar)."
 		3:
-			status_label.text = "Escolha uma carta do bot para diminuir -1 (ou clique no poder para cancelar)"
+			status_label.text = "Toque em uma carta do bot (-1) ou no poder p/ cancelar."
 		4:
-			status_label.text = "Escolha uma carta do bot para revelar (ou clique no poder para cancelar)"
+			status_label.text = "Toque em uma carta do bot p/ espiar (ou poder p/ cancelar)."
 	atualizar_controles()
 
 
@@ -2594,15 +3106,48 @@ func atualizar_visual_botao_poder() -> void:
 		return
 
 	var sem_alvo_bot: bool = Globais.poder_esc in [2, 3, 4] and cartas_bot.is_empty()
+	var ativo: bool = Globais.poder_ativo() or aguard_bot
 	if Globais.poder_esc not in [1, 2, 3, 4] or rodfim or fim_de_partida or menu_pausa_aberto or animando_poder or animando_distribuicao or animando_jogada or Globais.poder_us or bot_pensando or decidindo_mao_de_onze or mao_de_ferro or truco_pendente_jogador or not vez_do_jogador or sem_alvo_bot:
 		BotaoPoder.disabled = true
 		BotaoPoder.modulate = Color(0.45, 0.45, 0.45, 0.6)
-	elif Globais.poder_ativo() or aguard_bot:
+	elif ativo:
 		BotaoPoder.disabled = false
 		BotaoPoder.modulate = Color(1.0, 0.9, 0.35, 1.0)
 	else:
 		BotaoPoder.disabled = false
 		BotaoPoder.modulate = Color.WHITE
+
+	if is_instance_valid(label_poder):
+		if Globais.poder_us:
+			label_poder.text = "USADO"
+			label_poder.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8, 0.8))
+		elif ativo:
+			label_poder.text = "CANCELAR"
+			label_poder.add_theme_color_override("font_color", Color(1.0, 0.88, 0.32, 1.0))
+		else:
+			var nome_poder: String = "PODER"
+			match Globais.poder_esc:
+				1: nome_poder = "AUMENTAR +1"
+				2: nome_poder = "TROCAR"
+				3: nome_poder = "DIMINUIR -1"
+				4: nome_poder = "ESPIAR"
+			label_poder.text = nome_poder
+			label_poder.add_theme_color_override("font_color", Color.WHITE if not BotaoPoder.disabled else Color(0.75, 0.75, 0.8, 0.8))
+
+
+func _posicionar_indicador_poder(area: Area2D, indicador: Sprite2D) -> void:
+	if not is_instance_valid(area) or not is_instance_valid(indicador) or indicador.texture == null:
+		return
+	var sprite_carta := area.get_meta("sprite", null) as Sprite2D
+	var card_size := Vector2(180.0, 260.0)
+	if sprite_carta != null and sprite_carta.texture != null:
+		card_size = sprite_carta.texture.get_size() * sprite_carta.scale
+	var largura_visivel: float = float(indicador.get_meta("largura_visivel", indicador.texture.get_size().x))
+	if largura_visivel > 0.0:
+		var alvo_diam: float = clampf(card_size.x * 0.24, 28.0, 56.0)
+		var fator: float = alvo_diam / largura_visivel
+		indicador.scale = Vector2(fator, fator)
+	indicador.position = Vector2(-card_size.x * 0.32, -card_size.y * 0.14)
 
 
 func adicionar_indicador_poder(area: Area2D, caminho_icone: String) -> void:
@@ -2624,13 +3169,11 @@ func adicionar_indicador_poder(area: Area2D, caminho_icone: String) -> void:
 			var centro_usado: Vector2 = Vector2(used_rect.position) + Vector2(used_rect.size) * 0.5
 			indicador.offset = (tex_size * 0.5) - centro_usado
 
-	if largura_visivel > 0.0:
-		var fator: float = 34.0 / largura_visivel
-		indicador.scale = Vector2(fator, fator)
-
-	indicador.position = Vector2(-60, -30)
-	indicador.z_index = 1
+	indicador.set_meta("largura_visivel", largura_visivel)
+	indicador.z_index = 2
 	area.add_child(indicador)
+	area.set_meta("indicador_poder", indicador)
+	_posicionar_indicador_poder(area, indicador)
 
 
 func animar_poder_carta(area: Area2D, sprite: Sprite2D, tex_antigo: Texture2D, tex_novo: Texture2D = null) -> Tween:
