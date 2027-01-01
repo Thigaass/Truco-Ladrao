@@ -10,11 +10,14 @@ var BotaoTruco: TextureButton
 var BotaoPoder: TextureButton
 var label_truco: Label
 var label_poder: Label
+var painel_dica_truco: PanelContainer
+var label_dica_truco: Label
+var tween_pulso_truco: Tween = null
+var _truco_pulsando: bool = false
 var botaoproxrodada: Button
 var painel_truco_bot: PanelContainer
 var label_titulo_truco_bot: Label
 var botao_aceitar_truco: Button
-var botao_aumentar_truco: Button
 var botao_recusar_truco: Button
 var painel_mao_de_onze: PanelContainer
 var label_titulo_mao_de_onze: Label
@@ -60,7 +63,7 @@ var label_placar_fim: Label
 var btn_jogar_novamente_fim: Button
 var btn_trocar_poder_fim: Button
 var btn_menu_fim: Button
-var painel_status: PanelContainer
+var painel_status: Panel
 var status_label: Label
 var cache_truco: Dictionary = {}
 
@@ -193,6 +196,7 @@ func _ponto_esta_em_carta_jogador(pos_tela: Vector2) -> bool:
 func _exit_tree() -> void:
 	if Globais.orientacao_mudou.is_connected(_on_orientacao_mudou):
 		Globais.orientacao_mudou.disconnect(_on_orientacao_mudou)
+	_parar_pulso_truco()
 	_resetar_tremor()
 	if get_tree() != null:
 		get_tree().paused = false
@@ -543,10 +547,35 @@ func criar_botao() -> void:
 	label_truco = _criar_label_acao()
 	label_poder = _criar_label_acao()
 
+	painel_dica_truco = PanelContainer.new()
+	painel_dica_truco.visible = false
+	painel_dica_truco.z_index = 14
+	painel_dica_truco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var estilo_dica_truco := StyleBoxFlat.new()
+	estilo_dica_truco.bg_color = Color(0.32, 0.19, 0.03, 0.96)
+	estilo_dica_truco.border_color = Color(1.0, 0.86, 0.30, 1.0)
+	estilo_dica_truco.set_border_width_all(2)
+	estilo_dica_truco.set_corner_radius_all(10)
+	estilo_dica_truco.content_margin_left = 14.0
+	estilo_dica_truco.content_margin_right = 14.0
+	estilo_dica_truco.content_margin_top = 5.0
+	estilo_dica_truco.content_margin_bottom = 5.0
+	painel_dica_truco.add_theme_stylebox_override("panel", estilo_dica_truco)
+
+	label_dica_truco = Label.new()
+	label_dica_truco.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label_dica_truco.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label_dica_truco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label_dica_truco.add_theme_color_override("font_color", Color(1.0, 0.94, 0.65, 1.0))
+	label_dica_truco.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	label_dica_truco.add_theme_constant_override("outline_size", 4)
+	painel_dica_truco.add_child(label_dica_truco)
+
 	add_child(BotaoTruco)
 	add_child(BotaoPoder)
 	add_child(label_truco)
 	add_child(label_poder)
+	add_child(painel_dica_truco)
 
 	criar_painel_truco_bot()
 	criar_painel_mao_de_onze()
@@ -610,20 +639,6 @@ func criar_painel_truco_bot() -> void:
 	botao_recusar_truco.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.45, 0.12, 0.12), Color(0.95, 0.35, 0.35)))
 	botao_recusar_truco.pressed.connect(correr)
 	hbox.add_child(botao_recusar_truco)
-
-	botao_aumentar_truco = Button.new()
-	botao_aumentar_truco.custom_minimum_size = Vector2(300, 56)
-	botao_aumentar_truco.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	botao_aumentar_truco.add_theme_font_size_override("font_size", 24)
-	botao_aumentar_truco.add_theme_color_override("font_color", Color.WHITE)
-	botao_aumentar_truco.add_theme_stylebox_override("normal", _criar_estilo_botao(Color(0.58, 0.38, 0.08), Color(0.98, 0.78, 0.28)))
-	botao_aumentar_truco.add_theme_stylebox_override("hover", _criar_estilo_botao(Color(0.72, 0.48, 0.12), Color(1.0, 0.86, 0.40)))
-	botao_aumentar_truco.add_theme_stylebox_override("pressed", _criar_estilo_botao(Color(0.44, 0.28, 0.05), Color(0.98, 0.78, 0.28)))
-	botao_aumentar_truco.pressed.connect(func():
-		if pode_jogador_trucar():
-			aumentar_truco_para_bot()
-	)
-	vbox.add_child(botao_aumentar_truco)
 
 	add_child(painel_truco_bot)
 
@@ -717,9 +732,11 @@ func posicionar_botoes() -> void:
 	BotaoTruco.position = pos_truco
 	BotaoTruco.size = size_truco
 	BotaoTruco.custom_minimum_size = size_truco
+	BotaoTruco.pivot_offset = size_truco * 0.5
 	BotaoPoder.position = pos_poder
 	BotaoPoder.size = size_poder
 	BotaoPoder.custom_minimum_size = size_poder
+	_posicionar_dica_truco()
 
 	if is_instance_valid(label_truco):
 		var lbl_w_t: float = (size_truco.x + 60.0) if retrato else minf(size_truco.x + 64.0, 212.0)
@@ -745,9 +762,6 @@ func posicionar_botoes() -> void:
 	if is_instance_valid(botao_recusar_truco):
 		botao_recusar_truco.custom_minimum_size = Vector2(larg_btn_painel, alt_btn_painel)
 		botao_recusar_truco.add_theme_font_size_override("font_size", font_btn_painel)
-	if is_instance_valid(botao_aumentar_truco):
-		botao_aumentar_truco.custom_minimum_size = Vector2(larg_btn_painel * 2.0 + 16.0, alt_btn_painel * 0.88 if retrato else alt_btn_painel)
-		botao_aumentar_truco.add_theme_font_size_override("font_size", font_btn_painel)
 
 	if is_instance_valid(label_titulo_mao_de_onze):
 		label_titulo_mao_de_onze.add_theme_font_size_override("font_size", font_titulo_painel)
@@ -779,6 +793,7 @@ func reorganizar_layout() -> void:
 	var modo_mobile: bool = retrato or is_touch
 
 	_limpar_selecao_carta()
+	_parar_pulso_truco()
 	posicionar_botoes()
 
 	if is_instance_valid(placar_sprite):
@@ -965,12 +980,14 @@ func obter_nome_nivel_truco(nivel: int) -> String:
 
 
 func pode_jogador_trucar() -> bool:
-	if rodfim or fim_de_partida or menu_pausa_aberto or animando_poder or animando_distribuicao or animando_jogada or animando_truco or bot_pensando or aguard_bot or Globais.poder_ativo():
+	if rodfim or fim_de_partida or menu_pausa_aberto or animando_poder or animando_distribuicao or animando_jogada or bot_pensando or aguard_bot or Globais.poder_ativo():
 		return false
 	if decidindo_mao_de_onze or mao_de_ferro or pponto >= 11 or bponto >= 11:
 		return false
 	if truco_pendente_jogador:
 		return nivel_truco_proposto < 4
+	if animando_truco:
+		return false
 	return vez_do_jogador and truco < 4 and ultimo_a_trucar != 1
 
 
@@ -1061,13 +1078,6 @@ func atualizar_painel_truco_bot() -> void:
 		label_titulo_truco_bot.text = "BOT PEDIU %s! (%d pts)" % [obter_nome_nivel_truco(nivel_truco_proposto), valor_proposto]
 	botao_aceitar_truco.text = "ACEITAR (%d pts)" % valor_proposto
 	botao_recusar_truco.text = "RECUSAR (%d %s)" % [ponto, "pt" if ponto == 1 else "pts"]
-	if is_instance_valid(botao_aumentar_truco):
-		var pode_aumentar: bool = nivel_truco_proposto < 4 and not animando_truco
-		botao_aumentar_truco.visible = nivel_truco_proposto < 4
-		botao_aumentar_truco.disabled = not pode_aumentar
-		if nivel_truco_proposto < 4:
-			var prox: int = nivel_truco_proposto + 1
-			botao_aumentar_truco.text = "AUMENTAR P/ %s (%d pts)" % [obter_nome_nivel_truco(prox), 3 * prox]
 
 	painel_truco_bot.reset_size()
 	var tamanho: Vector2 = painel_truco_bot.get_combined_minimum_size()
@@ -1154,6 +1164,81 @@ func atualizar_botao_truco() -> void:
 			label_truco.text = "%s (%d)" % [obter_nome_nivel_truco(proximo), 3 * proximo]
 			label_truco.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42, 1.0) if not BotaoTruco.disabled else Color(0.75, 0.75, 0.8, 0.8))
 
+	_atualizar_indicador_aumentar_truco()
+
+
+func _posicionar_dica_truco() -> void:
+	if not is_instance_valid(painel_dica_truco) or not is_instance_valid(BotaoTruco):
+		return
+	var layout: Dictionary = _obter_layout()
+	var vp: Vector2 = layout["vp"]
+	var pos_truco: Vector2 = layout["pos_truco"]
+	var size_truco: Vector2 = layout["size_truco"]
+	painel_dica_truco.reset_size()
+	var tam: Vector2 = painel_dica_truco.get_combined_minimum_size()
+	painel_dica_truco.size = tam
+	var dx: float = clampf(pos_truco.x + size_truco.x * 0.5 - tam.x * 0.5, 16.0, maxf(16.0, vp.x - tam.x - 16.0))
+	var y_base: float = maxf(16.0, pos_truco.y - tam.y - 12.0)
+	painel_dica_truco.set_meta("y_base", y_base)
+	painel_dica_truco.position = Vector2(dx, y_base)
+
+
+func _parar_pulso_truco() -> void:
+	if tween_pulso_truco != null and tween_pulso_truco.is_valid():
+		tween_pulso_truco.kill()
+	tween_pulso_truco = null
+	_truco_pulsando = false
+	if is_instance_valid(BotaoTruco):
+		BotaoTruco.scale = Vector2.ONE
+	if is_instance_valid(painel_dica_truco):
+		painel_dica_truco.visible = false
+
+
+func _atualizar_indicador_aumentar_truco() -> void:
+	var mostrar: bool = (
+		truco_pendente_jogador
+		and pode_jogador_trucar()
+		and nivel_truco_proposto < 4
+		and is_instance_valid(BotaoTruco)
+		and BotaoTruco.visible
+		and not menu_pausa_aberto
+	)
+	if not mostrar:
+		_parar_pulso_truco()
+		return
+
+	var proximo: int = nivel_truco_proposto + 1
+	var nome_prox: String = obter_nome_nivel_truco(proximo)
+	if is_instance_valid(label_dica_truco):
+		label_dica_truco.text = "▲ PEDIR %s" % nome_prox
+		label_dica_truco.add_theme_font_size_override("font_size", 26 if Globais.eh_retrato() else 20)
+	if is_instance_valid(label_truco):
+		label_truco.text = "▲ %s (%d)" % [nome_prox, 3 * proximo]
+		label_truco.add_theme_color_override("font_color", Color(1.0, 0.92, 0.35, 1.0))
+
+	if is_instance_valid(painel_dica_truco):
+		if not _truco_pulsando:
+			_posicionar_dica_truco()
+		painel_dica_truco.visible = true
+
+	if _truco_pulsando:
+		return
+
+	var y_base: float = float(painel_dica_truco.get_meta("y_base", painel_dica_truco.position.y)) if is_instance_valid(painel_dica_truco) else 0.0
+	BotaoTruco.pivot_offset = BotaoTruco.size * 0.5
+	tween_pulso_truco = create_tween().set_loops()
+	tween_pulso_truco.set_parallel(true)
+	tween_pulso_truco.tween_property(BotaoTruco, "scale", Vector2(1.12, 1.12), 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween_pulso_truco.tween_property(BotaoTruco, "modulate", Color(1.22, 1.12, 0.72, 1.0), 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if is_instance_valid(painel_dica_truco):
+		tween_pulso_truco.tween_property(painel_dica_truco, "position:y", y_base - 8.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween_pulso_truco.chain().set_parallel(true)
+	tween_pulso_truco.tween_property(BotaoTruco, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween_pulso_truco.tween_property(BotaoTruco, "modulate", Color.WHITE, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if is_instance_valid(painel_dica_truco):
+		tween_pulso_truco.tween_property(painel_dica_truco, "position:y", y_base, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_truco_pulsando = true
+
 
 func criar_placar() -> void:
 	placar_sprite = Sprite2D.new()
@@ -1181,10 +1266,17 @@ func atualizar_placar() -> void:
 	placar_bot.visible = true
 
 
+func _definir_status(texto: String) -> void:
+	if is_instance_valid(status_label):
+		status_label.text = texto
+	_atualizar_estilo_status()
+
+
 func criar_status_label() -> void:
-	painel_status = PanelContainer.new()
+	painel_status = Panel.new()
+	painel_status.visible = false
 	painel_status.position = Vector2(260, 16)
-	painel_status.size = Vector2(1120, 68)
+	painel_status.size = Vector2(1120, 76)
 	painel_status.z_index = 6
 	painel_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -1193,15 +1285,14 @@ func criar_status_label() -> void:
 	estilo.border_color = Color(0.95, 0.78, 0.3, 0.92)
 	estilo.set_border_width_all(2)
 	estilo.set_corner_radius_all(12)
-	estilo.content_margin_left = 18.0
-	estilo.content_margin_right = 18.0
-	estilo.content_margin_top = 6.0
-	estilo.content_margin_bottom = 6.0
 	painel_status.add_theme_stylebox_override("panel", estilo)
 
 	status_label = Label.new()
-	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	status_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	status_label.offset_left = 18.0
+	status_label.offset_right = -18.0
+	status_label.offset_top = 6.0
+	status_label.offset_bottom = -6.0
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1788,7 +1879,7 @@ func turno() -> void:
 
 	animando_distribuicao = true
 	atualizar_controles()
-	status_label.text = "Distribuindo cartas..."
+	_definir_status("Distribuindo cartas...")
 	await animar_distribuicao_baralho(areas_jogador, areas_bot, id_atual)
 	if not is_inside_tree() or rodfim or id_atual != rodada_id:
 		animando_distribuicao = false
@@ -1801,22 +1892,22 @@ func turno() -> void:
 		ponto = 1
 		atualizar_controles()
 		if vez_do_jogador:
-			status_label.text = "Mão de Ferro (11x11)! Cartas às escuras — você começa!"
+			_definir_status("Mão de Ferro (11x11)! Cartas às escuras — você começa!")
 		else:
-			status_label.text = "Mão de Ferro (11x11)! Cartas às escuras — o bot começa!"
+			_definir_status("Mão de Ferro (11x11)! Cartas às escuras — o bot começa!")
 			agendar_jogada_bot(1.1, false)
 	elif pponto == 11 and bponto < 11:
 		decidindo_mao_de_onze = true
 		atualizar_controles()
-		status_label.text = "Mão de Onze! Veja suas cartas: jogue (3 pts) ou corra (1 pt)."
+		_definir_status("Mão de Onze! Veja suas cartas: jogue (3 pts) ou corra (1 pt).")
 	elif bponto == 11 and pponto < 11:
 		processar_mao_de_onze_bot()
 	else:
 		atualizar_controles()
 		if vez_do_jogador:
-			status_label.text = "Você começa esta mão!"
+			_definir_status("Você começa esta mão!")
 		else:
-			status_label.text = "O bot começa esta mão!"
+			_definir_status("O bot começa esta mão!")
 			agendar_jogada_bot(1.1)
 
 
@@ -2015,9 +2106,9 @@ func finalizar_vaza() -> void:
 	atualizar_controles()
 
 	if vez_do_jogador:
-		status_label.text = "Você ganhou a rodada! Sua vez." if resultado == 1 else "Empate! Sua vez de começar."
+		_definir_status("Você ganhou a rodada! Sua vez." if resultado == 1 else "Empate! Sua vez de começar.")
 	else:
-		status_label.text = "Bot ganhou a rodada! Vez do bot..." if resultado == 2 else "Empate! Vez do bot..."
+		_definir_status("Bot ganhou a rodada! Vez do bot..." if resultado == 2 else "Empate! Vez do bot...")
 		agendar_jogada_bot(1.1)
 
 
@@ -2028,7 +2119,7 @@ func winner() -> void:
 		if pponto < 12:
 			Globais.tocar_sfx("vitoria_round")
 		bot_ai.registrar_fim_mao(true, false)
-		status_label.text = "Você venceu a mão! +%d ponto(s)." % ponto
+		_definir_status("Você venceu a mão! +%d ponto(s)." % ponto)
 		rodfim = true
 		cabo()
 		return
@@ -2038,7 +2129,7 @@ func winner() -> void:
 		if bponto < 12:
 			Globais.tocar_sfx("derrota_round")
 		bot_ai.registrar_fim_mao(false, false)
-		status_label.text = "Bot venceu a mão! +%d ponto(s)." % ponto
+		_definir_status("Bot venceu a mão! +%d ponto(s)." % ponto)
 		rodfim = true
 		cabo()
 		return
@@ -2048,12 +2139,12 @@ func winner() -> void:
 			pponto += ponto
 			if pponto < 12:
 				Globais.tocar_sfx("vitoria_round")
-			status_label.text = "Você venceu a mão! +%d ponto(s)." % ponto
+			_definir_status("Você venceu a mão! +%d ponto(s)." % ponto)
 		else:
 			bponto += ponto
 			if bponto < 12:
 				Globais.tocar_sfx("derrota_round")
-			status_label.text = "Bot venceu a mão! +%d ponto(s)." % ponto
+			_definir_status("Bot venceu a mão! +%d ponto(s)." % ponto)
 		atualizar_placar()
 		bot_ai.registrar_fim_mao(jogador_venceu, false)
 		rodfim = true
@@ -2065,28 +2156,28 @@ func winner() -> void:
 			if pponto < 12:
 				Globais.tocar_sfx("vitoria_round")
 			bot_ai.registrar_fim_mao(true, false)
-			status_label.text = "Você venceu a mão! +%d ponto(s)." % ponto
+			_definir_status("Você venceu a mão! +%d ponto(s)." % ponto)
 		elif L > W:
 			bponto += ponto
 			if bponto < 12:
 				Globais.tocar_sfx("derrota_round")
 			bot_ai.registrar_fim_mao(false, false)
-			status_label.text = "Bot venceu a mão! +%d ponto(s)." % ponto
+			_definir_status("Bot venceu a mão! +%d ponto(s)." % ponto)
 		elif primeiramao == 1:
 			pponto += ponto
 			if pponto < 12:
 				Globais.tocar_sfx("vitoria_round")
 			bot_ai.registrar_fim_mao(true, false)
-			status_label.text = "Você venceu a mão! +%d ponto(s)." % ponto
+			_definir_status("Você venceu a mão! +%d ponto(s)." % ponto)
 		elif primeiramao == 2:
 			bponto += ponto
 			if bponto < 12:
 				Globais.tocar_sfx("derrota_round")
 			bot_ai.registrar_fim_mao(false, false)
-			status_label.text = "Bot venceu a mão! +%d ponto(s)." % ponto
+			_definir_status("Bot venceu a mão! +%d ponto(s)." % ponto)
 		else:
 			Globais.tocar_sfx("empate_round")
-			status_label.text = "Mão empatada! Ninguém pontuou."
+			_definir_status("Mão empatada! Ninguém pontuou.")
 		atualizar_placar()
 		rodfim = true
 		cabo()
@@ -2096,6 +2187,7 @@ func winner() -> void:
 func cabo() -> void:
 	rodfim = true
 	_limpar_selecao_carta()
+	_parar_pulso_truco()
 	animando_distribuicao = false
 	animando_jogada = false
 	_efeito_truco_id += 1
@@ -2115,7 +2207,7 @@ func cabo() -> void:
 		if is_instance_valid(camada_pausa):
 			camada_pausa.visible = false
 		Globais.resetar_poderes()
-		status_label.text = "Você venceu a partida!" if pponto >= 12 else "O bot venceu a partida!"
+		_definir_status("Você venceu a partida!" if pponto >= 12 else "O bot venceu a partida!")
 		atualizar_controles()
 		mostrar_tela_fim_partida(pponto >= 12)
 		return
@@ -2156,6 +2248,7 @@ func proxrodada() -> void:
 
 	Globais.resetar_poderes()
 	_limpar_selecao_carta()
+	_parar_pulso_truco()
 	animando_poder = false
 	animando_distribuicao = false
 	animando_jogada = false
@@ -2167,7 +2260,7 @@ func proxrodada() -> void:
 	_tempo_ocioso_jogador = 0.0
 	carta_troca = null
 	area_troca = null
-	status_label.text = ""
+	_definir_status("")
 
 	W = 0
 	E = 0
@@ -2238,7 +2331,7 @@ func carta_clicada(
 		Globais.poder_us = true
 		bot_ai.registrar_poder_jogador(Globais.poder_esc)
 		animando_poder = true
-		status_label.text = ""
+		_definir_status("")
 		atualizar_controles()
 
 		var id_atual_poder: int = rodada_id
@@ -2274,7 +2367,7 @@ func carta_clicada(
 		area_troca = area
 		aguard_bot = true
 		Globais.arg_troca = false
-		status_label.text = "Toque em uma carta do bot p/ trocar (ou poder p/ cancelar)."
+		_definir_status("Toque em uma carta do bot p/ trocar (ou poder p/ cancelar).")
 		atualizar_controles()
 		return
 
@@ -2295,7 +2388,7 @@ func carta_clicada(
 		nivel_truco_proposto = 0
 		bot_retomara_jogada_apos_truco = false
 		aceitou_truco_ao_jogar = true
-		status_label.text = "Você aceitou! Rodada vale %d pontos." % ponto
+		_definir_status("Você aceitou! Rodada vale %d pontos." % ponto)
 
 	area.set_meta("na_mao", false)
 	area.set_meta("na_mesa", true)
@@ -2491,10 +2584,7 @@ func BotTurno(permitir_truco: bool = true) -> void:
 	bot_ai.registrar_carta_bot(carta.valor)
 	cartas_jogadas += 1
 	cartas_na_vaza += 1
-	sprite2.texture = load("res://sprites/cartas/" + carta.num + "_" + carta.naipe + ".png")
-
-	if area2.get_meta("poder3_aplicado", false):
-		adicionar_indicador_poder(area2, "res://sprites/GUI/BotaoPoder/Poder_3.png")
+	sprite2.texture = load(_obter_caminho_sprite_carta_area(area2, carta))
 
 	area2.z_index = cartas_na_vaza - 1
 
@@ -2517,7 +2607,7 @@ func BotTurno(permitir_truco: bool = true) -> void:
 	if cartas_na_vaza == 1:
 		jogador_comecou_vaza = false
 		vez_do_jogador = true
-		status_label.text = "Sua vez de responder!"
+		_definir_status("Sua vez de responder!")
 		atualizar_controles()
 	else:
 		finalizar_vaza()
@@ -2546,12 +2636,12 @@ func bot_carta_clicada(
 		var indice_revelar: int = cartas_bot.find(carta_bot)
 		if indice_revelar == -1:
 			return
-		sprites_bot[indice_revelar].texture = load("res://sprites/cartas/" + carta_bot.num + "_" + carta_bot.naipe + ".png")
+		sprites_bot[indice_revelar].texture = load(_obter_caminho_sprite_carta_area(area_bot, carta_bot))
 		Globais.tocar_sfx("poder_ver_carta")
 		Globais.arg_revelar = false
 		Globais.poder_us = true
 		bot_ai.registrar_poder_jogador(Globais.poder_esc)
-		status_label.text = ""
+		_definir_status("")
 		atualizar_controles()
 		return
 
@@ -2564,13 +2654,15 @@ func bot_carta_clicada(
 			return
 
 		carta_bot.valor = maxi(carta_bot.valor - 1, 0)
-		area_bot.set_meta("poder3_aplicado", true)
+		var caminho_novo_bot: String = obter_caminho_sprite_por_valor(carta_bot.valor, carta_bot.naipe)
+		if caminho_novo_bot != "":
+			area_bot.set_meta("caminho_sprite_atual", caminho_novo_bot)
 
 		Globais.arg_carta_bot = false
 		Globais.poder_us = true
 		bot_ai.registrar_poder_jogador(Globais.poder_esc)
 		animando_poder = true
-		status_label.text = ""
+		_definir_status("")
 		atualizar_controles()
 
 		Globais.tocar_sfx("poder_diminuir")
@@ -2617,7 +2709,7 @@ func bot_carta_clicada(
 	else:
 		Globais.tocar_sfx("poder_trocar_negativo")
 	bot_ai.registrar_poder_jogador(Globais.poder_esc)
-	status_label.text = ""
+	_definir_status("")
 	atualizar_controles()
 
 
@@ -2646,7 +2738,7 @@ func processar_pedido_truco_jogador(proximo_nivel: int) -> void:
 	var id_atual: int = rodada_id
 	bot_ai.registrar_truco_jogador()
 	bot_pensando = true
-	status_label.text = "Você pediu %s! Bot pensando..." % obter_nome_nivel_truco(proximo_nivel)
+	_definir_status("Você pediu %s! Bot pensando..." % obter_nome_nivel_truco(proximo_nivel))
 	atualizar_controles()
 
 	await executar_efeito_truco(proximo_nivel, id_atual)
@@ -2673,13 +2765,13 @@ func processar_pedido_truco_jogador(proximo_nivel: int) -> void:
 			if pponto < 12:
 				Globais.tocar_sfx("vitoria_round")
 			bot_ai.registrar_fim_mao(true, true)
-			status_label.text = "Bot correu! Você ganhou %d ponto(s)." % ponto
+			_definir_status("Bot correu! Você ganhou %d ponto(s)." % ponto)
 			cabo()
 		"aceitar":
 			truco = proximo_nivel
 			ponto = 3 * truco
 			ultimo_a_trucar = 1
-			status_label.text = "Bot aceitou! Rodada vale %d pontos." % ponto
+			_definir_status("Bot aceitou! Rodada vale %d pontos." % ponto)
 			atualizar_controles()
 			if bot_retomara_jogada_apos_truco:
 				bot_retomara_jogada_apos_truco = false
@@ -2689,7 +2781,7 @@ func processar_pedido_truco_jogador(proximo_nivel: int) -> void:
 			ponto = 3 * truco
 			truco_pendente_jogador = true
 			nivel_truco_proposto = proximo_nivel + 1
-			status_label.text = _texto_pedido_truco_bot(nivel_truco_proposto)
+			_definir_status(_texto_pedido_truco_bot(nivel_truco_proposto))
 			executar_efeito_truco(nivel_truco_proposto, id_atual)
 
 
@@ -2697,7 +2789,7 @@ func bot_pedir_truco(proximo_nivel: int) -> void:
 	truco_pendente_jogador = true
 	nivel_truco_proposto = proximo_nivel
 	bot_retomara_jogada_apos_truco = true
-	status_label.text = _texto_pedido_truco_bot(proximo_nivel)
+	_definir_status(_texto_pedido_truco_bot(proximo_nivel))
 	executar_efeito_truco(proximo_nivel, rodada_id)
 
 
@@ -2797,7 +2889,7 @@ func aceitar_truco_bot() -> void:
 	ultimo_a_trucar = 2
 	truco_pendente_jogador = false
 	nivel_truco_proposto = 0
-	status_label.text = "Você aceitou! Rodada vale %d pontos." % ponto
+	_definir_status("Você aceitou! Rodada vale %d pontos." % ponto)
 	atualizar_controles()
 
 	if bot_retomara_jogada_apos_truco:
@@ -2816,9 +2908,9 @@ func aceitar_mao_de_onze() -> void:
 	atualizar_controles()
 
 	if vez_do_jogador:
-		status_label.text = "Mão de Onze aceita (3 pts)! Você começa esta mão!"
+		_definir_status("Mão de Onze aceita (3 pts)! Você começa esta mão!")
 	else:
-		status_label.text = "Mão de Onze aceita (3 pts)! O bot começa esta mão!"
+		_definir_status("Mão de Onze aceita (3 pts)! O bot começa esta mão!")
 		agendar_jogada_bot(1.0, false)
 
 
@@ -2833,14 +2925,14 @@ func correr_mao_de_onze() -> void:
 	if bponto < 12:
 		Globais.tocar_sfx("derrota_round")
 	bot_ai.registrar_fim_mao(false, true)
-	status_label.text = "Você correu da Mão de Onze! Bot ganhou 1 ponto."
+	_definir_status("Você correu da Mão de Onze! Bot ganhou 1 ponto.")
 	cabo()
 
 
 func processar_mao_de_onze_bot() -> void:
 	bot_pensando = true
 	atualizar_controles()
-	status_label.text = "Mão de Onze do bot! Bot avaliando as cartas..."
+	_definir_status("Mão de Onze do bot! Bot avaliando as cartas...")
 
 	var id_atual: int = rodada_id
 	await get_tree().create_timer(randf_range(0.9, 1.3), false).timeout
@@ -2855,9 +2947,9 @@ func processar_mao_de_onze_bot() -> void:
 		ponto = 3
 		atualizar_controles()
 		if vez_do_jogador:
-			status_label.text = "Mão de Onze do bot (3 pts)! Ele aceitou jogar — sua vez!"
+			_definir_status("Mão de Onze do bot (3 pts)! Ele aceitou jogar — sua vez!")
 		else:
-			status_label.text = "Mão de Onze do bot (3 pts)! Ele aceitou jogar — o bot começa!"
+			_definir_status("Mão de Onze do bot (3 pts)! Ele aceitou jogar — o bot começa!")
 			agendar_jogada_bot(1.0, false)
 	else:
 		ponto = 1
@@ -2866,7 +2958,7 @@ func processar_mao_de_onze_bot() -> void:
 		if pponto < 12:
 			Globais.tocar_sfx("vitoria_round")
 		bot_ai.registrar_fim_mao(true, true)
-		status_label.text = "Bot correu da Mão de Onze! Você ganhou 1 ponto."
+		_definir_status("Bot correu da Mão de Onze! Você ganhou 1 ponto.")
 		cabo()
 
 
@@ -2883,7 +2975,8 @@ func revelar_cartas_bot() -> void:
 			continue
 
 		var carta_bot = cartas_bot[i]
-		var tex_frente: Texture2D = load("res://sprites/cartas/" + carta_bot.num + "_" + carta_bot.naipe + ".png")
+		var area_bot_atual: Area2D = areas_bot[i] if i < areas_bot.size() else null
+		var tex_frente: Texture2D = load(_obter_caminho_sprite_carta_area(area_bot_atual, carta_bot))
 		var escala_x: float = sprite_bot.scale.x
 		var tween_virar = sprite_bot.create_tween()
 		tween_virar.tween_property(sprite_bot, "scale:x", 0.0, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
@@ -2892,9 +2985,6 @@ func revelar_cartas_bot() -> void:
 				sprite_bot.texture = tex_frente
 		)
 		tween_virar.tween_property(sprite_bot, "scale:x", escala_x, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-
-		if i < areas_bot.size() and is_instance_valid(areas_bot[i]) and areas_bot[i].get_meta("poder3_aplicado", false):
-			adicionar_indicador_poder(areas_bot[i], "res://sprites/GUI/BotaoPoder/Poder_3.png")
 
 
 func bot_perderia_mao(bot_lidera_se_vaza_vazia: bool) -> bool:
@@ -3050,11 +3140,11 @@ func correr() -> void:
 
 	if caiu_no_blefe:
 		Globais.tocar_sfx("som_pato")
-		status_label.text = "Você caiu no blefe! Bot ganhou %d ponto(s)." % ponto
+		_definir_status("Você caiu no blefe! Bot ganhou %d ponto(s)." % ponto)
 	else:
 		if bponto < 12:
 			Globais.tocar_sfx("derrota_round")
-		status_label.text = "Você correu! Bot ganhou %d ponto(s)." % ponto
+		_definir_status("Você correu! Bot ganhou %d ponto(s)." % ponto)
 
 	if bponto >= 12:
 		var id_atual: int = rodada_id
@@ -3083,7 +3173,7 @@ func usar_poder() -> void:
 		aguard_bot = false
 		carta_troca = null
 		area_troca = null
-		status_label.text = ""
+		_definir_status("")
 		atualizar_controles()
 		return
 
@@ -3091,13 +3181,13 @@ func usar_poder() -> void:
 	Globais.poder()
 	match Globais.poder_esc:
 		1:
-			status_label.text = "Toque em uma carta sua (+1) ou no poder p/ cancelar."
+			_definir_status("Toque em uma carta sua (+1) ou no poder p/ cancelar.")
 		2:
-			status_label.text = "Toque em uma carta sua p/ trocar (ou poder p/ cancelar)."
+			_definir_status("Toque em uma carta sua p/ trocar (ou poder p/ cancelar).")
 		3:
-			status_label.text = "Toque em uma carta do bot (-1) ou no poder p/ cancelar."
+			_definir_status("Toque em uma carta do bot (-1) ou no poder p/ cancelar.")
 		4:
-			status_label.text = "Toque em uma carta do bot p/ espiar (ou poder p/ cancelar)."
+			_definir_status("Toque em uma carta do bot p/ espiar (ou poder p/ cancelar).")
 	atualizar_controles()
 
 
@@ -3144,10 +3234,10 @@ func _posicionar_indicador_poder(area: Area2D, indicador: Sprite2D) -> void:
 		card_size = sprite_carta.texture.get_size() * sprite_carta.scale
 	var largura_visivel: float = float(indicador.get_meta("largura_visivel", indicador.texture.get_size().x))
 	if largura_visivel > 0.0:
-		var alvo_diam: float = clampf(card_size.x * 0.24, 28.0, 56.0)
+		var alvo_diam: float = clampf(card_size.x * 0.30, 36.0, 74.0)
 		var fator: float = alvo_diam / largura_visivel
 		indicador.scale = Vector2(fator, fator)
-	indicador.position = Vector2(-card_size.x * 0.32, -card_size.y * 0.14)
+	indicador.position = Vector2.ZERO
 
 
 func adicionar_indicador_poder(area: Area2D, caminho_icone: String) -> void:
@@ -3202,6 +3292,14 @@ func animar_poder_carta(area: Area2D, sprite: Sprite2D, tex_antigo: Texture2D, t
 		tween.tween_interval(passo)
 
 	return tween
+
+
+func _obter_caminho_sprite_carta_area(area: Area2D, carta: Carta) -> String:
+	if is_instance_valid(area) and area.has_meta("caminho_sprite_atual"):
+		var caminho_custom: String = str(area.get_meta("caminho_sprite_atual"))
+		if caminho_custom != "":
+			return caminho_custom
+	return "res://sprites/cartas/" + carta.num + "_" + carta.naipe + ".png"
 
 
 func obter_caminho_sprite_por_valor(valor_carta: int, naipe_base: String) -> String:
